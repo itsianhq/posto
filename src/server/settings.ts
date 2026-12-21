@@ -2,7 +2,12 @@ import { eq } from "drizzle-orm"
 import { env } from "cloudflare:workers"
 import { getDb, schema, type Db } from "@/server/db/client"
 
-export type SettingKey = "auth_secret" | "team_name" | "setup_completed_at"
+export type SettingKey =
+  | "auth_secret"
+  | "team_name"
+  | "setup_completed_at"
+  | "account_id"
+  | "worker_name"
 
 export async function getSetting(
   key: SettingKey,

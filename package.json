@@ -14,7 +14,8 @@
     "deploy": "pnpm db:migrate:remote && pnpm build && wrangler deploy",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "db:migrate:remote": "wrangler d1 migrations apply DB --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
@@ -56,6 +57,7 @@
     "prettier-plugin-tailwindcss": "0.8.1",
     "typescript": "6.0.3",
     "vite": "8.4.4",
+    "vitest": "5.1.2",
     "wrangler": "4.176.0"
   }
 }

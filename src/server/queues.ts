@@ -1,28 +1,31 @@
-import type { InboundJob } from "@/server/email/inbound"
+import { handleDeliveryEvent } from "@/server/mail/delivery-events"
+import { ingestInbound, type InboundJob } from "@/server/mail/ingest"
 
-export async function handleQueue(
-  batch: MessageBatch,
-  env: Env,
-): Promise<void> {
+export async function handleQueue(batch: MessageBatch, _env: Env): Promise<void> {
   const name = batch.queue
 
-  if (name.endsWith("-email-events")) {
-    // Spike diagnostics: keep delivery events so we can inspect their shape.
+  if (name.endsWith("-inbound")) {
     for (const msg of batch.messages) {
-      await env.BLOBS.put(
-        `spike/events/${Date.now()}-${msg.id}.json`,
-        JSON.stringify(msg.body, null, 2),
-      )
-      msg.ack()
+      try {
+        await ingestInbound(msg.body as InboundJob)
+        msg.ack()
+      } catch (err) {
+        console.error("inbound failed", (msg.body as InboundJob).rawKey, err)
+        msg.retry({ delaySeconds: Math.min(60 * 2 ** msg.attempts, 3600) })
+      }
     }
     return
   }
 
-  if (name.endsWith("-inbound")) {
+  if (name.endsWith("-email-events")) {
     for (const msg of batch.messages) {
-      const job = msg.body as InboundJob
-      console.log("inbound job", job.rawKey, job.envelopeTo)
-      msg.ack()
+      try {
+        await handleDeliveryEvent(msg.body)
+        msg.ack()
+      } catch (err) {
+        console.error("delivery event failed", err)
+        msg.retry()
+      }
     }
     return
   }

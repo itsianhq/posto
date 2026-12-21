@@ -1,0 +1,53 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "posto",
+  "main": "src/server.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "upload_source_maps": true,
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "posto",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "posto-blobs" }],
+
+  "queues": {
+    "producers": [
+      { "binding": "INBOUND_QUEUE", "queue": "posto-inbound" },
+      { "binding": "OUTBOUND_QUEUE", "queue": "posto-outbound" }
+    ],
+    "consumers": [
+      {
+        "queue": "posto-inbound",
+        "max_batch_size": 10,
+        "max_retries": 5,
+        "dead_letter_queue": "posto-inbound-dlq"
+      },
+      {
+        "queue": "posto-outbound",
+        "max_batch_size": 10,
+        "max_retries": 5,
+        "dead_letter_queue": "posto-outbound-dlq"
+      },
+      {
+        "queue": "posto-email-events",
+        "max_batch_size": 50,
+        "max_retries": 3
+      }
+    ]
+  },
+
+  "send_email": [{ "name": "EMAIL" }],
+
+  "durable_objects": {
+    "bindings": [{ "name": "USER_HUB", "class_name": "UserHub" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserHub"] }],
+
+  "triggers": { "crons": ["0 3 * * *"] }
+}

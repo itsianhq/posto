@@ -7,6 +7,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
+import { FOLDERS } from "@/lib/mail-views"
 
 const id = () =>
   text("id")
@@ -204,15 +205,7 @@ export const invites = sqliteTable("invites", {
 /* Mail                                                                       */
 /* -------------------------------------------------------------------------- */
 
-export const FOLDERS = [
-  "inbox",
-  "archive",
-  "trash",
-  "spam",
-  "sent",
-  "drafts",
-] as const
-export type Folder = (typeof FOLDERS)[number]
+export { FOLDERS, type Folder } from "@/lib/mail-views"
 
 export const threads = sqliteTable(
   "threads",

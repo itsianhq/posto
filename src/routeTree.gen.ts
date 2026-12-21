@@ -11,8 +11,14 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MailRouteImport } from './routes/mail'
 import { Route as SetupRouteImport } from './routes/setup'
+import { Route as MailIndexRouteImport } from './routes/mail.index'
+import { Route as ApiAttachmentsIdRouteImport } from './routes/api/attachments/$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as MailMailboxIdViewRouteImport } from './routes/mail.$mailboxId.$view'
+import { Route as MailMailboxIdViewIndexRouteImport } from './routes/mail.$mailboxId.$view.index'
+import { Route as MailMailboxIdViewThreadIdRouteImport } from './routes/mail.$mailboxId.$view.$threadId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -24,9 +30,24 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MailRoute = MailRouteImport.update({
+  id: '/mail',
+  path: '/mail',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SetupRoute = SetupRouteImport.update({
   id: '/setup',
   path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MailIndexRoute = MailIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MailRoute,
+} as any)
+const ApiAttachmentsIdRoute = ApiAttachmentsIdRouteImport.update({
+  id: '/api/attachments/$id',
+  path: '/api/attachments/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -34,38 +55,101 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MailMailboxIdViewRoute = MailMailboxIdViewRouteImport.update({
+  id: '/$mailboxId/$view',
+  path: '/$mailboxId/$view',
+  getParentRoute: () => MailRoute,
+} as any)
+const MailMailboxIdViewIndexRoute = MailMailboxIdViewIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MailMailboxIdViewRoute,
+} as any)
+const MailMailboxIdViewThreadIdRoute =
+  MailMailboxIdViewThreadIdRouteImport.update({
+    id: '/$threadId',
+    path: '/$threadId',
+    getParentRoute: () => MailMailboxIdViewRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/mail': typeof MailRouteWithChildren
   '/setup': typeof SetupRoute
+  '/mail/': typeof MailIndexRoute
+  '/api/attachments/$id': typeof ApiAttachmentsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/mail/$mailboxId/$view': typeof MailMailboxIdViewRouteWithChildren
+  '/mail/$mailboxId/$view/$threadId': typeof MailMailboxIdViewThreadIdRoute
+  '/mail/$mailboxId/$view/': typeof MailMailboxIdViewIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/mail': typeof MailIndexRoute
+  '/api/attachments/$id': typeof ApiAttachmentsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/mail/$mailboxId/$view/$threadId': typeof MailMailboxIdViewThreadIdRoute
+  '/mail/$mailboxId/$view': typeof MailMailboxIdViewIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/mail': typeof MailRouteWithChildren
   '/setup': typeof SetupRoute
+  '/mail/': typeof MailIndexRoute
+  '/api/attachments/$id': typeof ApiAttachmentsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/mail/$mailboxId/$view': typeof MailMailboxIdViewRouteWithChildren
+  '/mail/$mailboxId/$view/$threadId': typeof MailMailboxIdViewThreadIdRoute
+  '/mail/$mailboxId/$view/': typeof MailMailboxIdViewIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/setup' | '/api/auth/$'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/mail'
+    | '/setup'
+    | '/mail/'
+    | '/api/attachments/$id'
+    | '/api/auth/$'
+    | '/mail/$mailboxId/$view'
+    | '/mail/$mailboxId/$view/$threadId'
+    | '/mail/$mailboxId/$view/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/setup' | '/api/auth/$'
-  id: '__root__' | '/' | '/login' | '/setup' | '/api/auth/$'
+  to:
+    | '/'
+    | '/login'
+    | '/setup'
+    | '/mail'
+    | '/api/attachments/$id'
+    | '/api/auth/$'
+    | '/mail/$mailboxId/$view/$threadId'
+    | '/mail/$mailboxId/$view'
+  id:
+    | '__root__'
+    | '/'
+    | '/login'
+    | '/mail'
+    | '/setup'
+    | '/mail/'
+    | '/api/attachments/$id'
+    | '/api/auth/$'
+    | '/mail/$mailboxId/$view'
+    | '/mail/$mailboxId/$view/$threadId'
+    | '/mail/$mailboxId/$view/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
+  MailRoute: typeof MailRouteWithChildren
   SetupRoute: typeof SetupRoute
+  ApiAttachmentsIdRoute: typeof ApiAttachmentsIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -85,11 +169,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mail': {
+      id: '/mail'
+      path: '/mail'
+      fullPath: '/mail'
+      preLoaderRoute: typeof MailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/setup': {
       id: '/setup'
       path: '/setup'
       fullPath: '/setup'
       preLoaderRoute: typeof SetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mail/': {
+      id: '/mail/'
+      path: '/'
+      fullPath: '/mail/'
+      preLoaderRoute: typeof MailIndexRouteImport
+      parentRoute: typeof MailRoute
+    }
+    '/api/attachments/$id': {
+      id: '/api/attachments/$id'
+      path: '/api/attachments/$id'
+      fullPath: '/api/attachments/$id'
+      preLoaderRoute: typeof ApiAttachmentsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -99,13 +204,61 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mail/$mailboxId/$view': {
+      id: '/mail/$mailboxId/$view'
+      path: '/$mailboxId/$view'
+      fullPath: '/mail/$mailboxId/$view'
+      preLoaderRoute: typeof MailMailboxIdViewRouteImport
+      parentRoute: typeof MailRoute
+    }
+    '/mail/$mailboxId/$view/': {
+      id: '/mail/$mailboxId/$view/'
+      path: '/'
+      fullPath: '/mail/$mailboxId/$view/'
+      preLoaderRoute: typeof MailMailboxIdViewIndexRouteImport
+      parentRoute: typeof MailMailboxIdViewRoute
+    }
+    '/mail/$mailboxId/$view/$threadId': {
+      id: '/mail/$mailboxId/$view/$threadId'
+      path: '/$threadId'
+      fullPath: '/mail/$mailboxId/$view/$threadId'
+      preLoaderRoute: typeof MailMailboxIdViewThreadIdRouteImport
+      parentRoute: typeof MailMailboxIdViewRoute
+    }
   }
 }
+
+interface MailMailboxIdViewRouteChildren {
+  MailMailboxIdViewThreadIdRoute: typeof MailMailboxIdViewThreadIdRoute
+  MailMailboxIdViewIndexRoute: typeof MailMailboxIdViewIndexRoute
+}
+
+const MailMailboxIdViewRouteChildren: MailMailboxIdViewRouteChildren = {
+  MailMailboxIdViewThreadIdRoute: MailMailboxIdViewThreadIdRoute,
+  MailMailboxIdViewIndexRoute: MailMailboxIdViewIndexRoute,
+}
+
+const MailMailboxIdViewRouteWithChildren =
+  MailMailboxIdViewRoute._addFileChildren(MailMailboxIdViewRouteChildren)
+
+interface MailRouteChildren {
+  MailIndexRoute: typeof MailIndexRoute
+  MailMailboxIdViewRoute: typeof MailMailboxIdViewRouteWithChildren
+}
+
+const MailRouteChildren: MailRouteChildren = {
+  MailIndexRoute: MailIndexRoute,
+  MailMailboxIdViewRoute: MailMailboxIdViewRouteWithChildren,
+}
+
+const MailRouteWithChildren = MailRoute._addFileChildren(MailRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
+  MailRoute: MailRouteWithChildren,
   SetupRoute: SetupRoute,
+  ApiAttachmentsIdRoute: ApiAttachmentsIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

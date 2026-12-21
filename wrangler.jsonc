@@ -11,6 +11,7 @@
     {
       "binding": "DB",
       "database_name": "posto",
+      "database_id": "fe917e10-b769-47d9-adfc-de4fe311fe62",
       "migrations_dir": "drizzle"
     }
   ],

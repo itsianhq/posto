@@ -93,10 +93,10 @@ export const listThreads = createServerFn({ method: "GET" })
     else if (data.view === "assigned")
       where.push(sql`t.assignee_user_id = ${user.id} AND t.folder NOT IN ('trash', 'spam')`)
     else if (data.view === "drafts")
-      where.push(sql`EXISTS (SELECT 1 FROM messages d WHERE d.thread_id = t.id AND d.is_draft = 1)`)
+      where.push(sql`EXISTS (SELECT 1 FROM messages d WHERE d.thread_id = t.id AND d.is_draft = 1 AND d.created_by = ${user.id})`)
     else if (data.view === "sent")
       where.push(sql`EXISTS (SELECT 1 FROM messages s WHERE s.thread_id = t.id AND s.direction = 'out' AND s.is_draft = 0) AND t.folder NOT IN ('trash', 'spam')`)
-    else where.push(sql`t.folder = ${data.view}`)
+    else where.push(sql`t.folder = ${data.view} AND t.message_count > 0`)
 
     const fts = data.q ? toFtsQuery(data.q) : null
     if (data.q && !fts) return { threads: [] as ThreadSummary[], nextBefore: null }
@@ -128,7 +128,7 @@ export const listThreads = createServerFn({ method: "GET" })
                 SELECT COALESCE(NULLIF(json_extract(m.from_json, '$.name'), ''), json_extract(m.from_json, '$.address')) AS s
                   FROM messages m WHERE m.thread_id = t.id AND m.is_draft = 0
                  GROUP BY s ORDER BY max(m.created_at) LIMIT 3)) AS senders,
-             EXISTS (SELECT 1 FROM messages d WHERE d.thread_id = t.id AND d.is_draft = 1) AS hasDraft
+             EXISTS (SELECT 1 FROM messages d WHERE d.thread_id = t.id AND d.is_draft = 1 AND d.created_by = ${user.id}) AS hasDraft
         FROM threads t
         LEFT JOIN thread_reads r ON r.thread_id = t.id AND r.user_id = ${user.id}
         LEFT JOIN user u ON u.id = t.assignee_user_id
@@ -186,10 +186,12 @@ export const getThread = createServerFn({ method: "GET" })
     const { thread } = await requireThread(user.id, data.threadId)
     const db = getDb()
 
-    const messages = await db.query.messages.findMany({
+    const all = await db.query.messages.findMany({
       where: eq(schema.messages.threadId, thread.id),
       orderBy: asc(schema.messages.createdAt),
     })
+    const messages = all.filter((m) => !m.isDraft)
+    const myDraftIds = all.filter((m) => m.isDraft && m.createdBy === user.id).map((m) => m.id)
     const atts = messages.length
       ? await db.query.attachments.findMany({
           where: inArray(
@@ -260,6 +262,7 @@ export const getThread = createServerFn({ method: "GET" })
         assignee: assignee ? { id: assignee.id, name: assignee.name } : null,
       },
       messages: views,
+      draftIds: myDraftIds,
     }
   })
 

@@ -1,0 +1,305 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+import { PaperclipIcon, PaperPlaneRightIcon, TrashIcon, XIcon } from "@phosphor-icons/react"
+import { cn } from "cn"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
+import { toast } from "@/components/ui/toast"
+import { ComposeEditor, EditorToolbar, useComposeEditor } from "@/components/compose/editor"
+import { RecipientInput, isValidEmail, type Recipient } from "@/components/compose/recipient-input"
+import { formatBytes } from "@/lib/format"
+import {
+  deleteDraft,
+  removeDraftAttachment,
+  saveDraft,
+  sendDraft,
+  undoSend,
+  type DraftView,
+} from "@/server/fns/compose"
+
+type Sendable = { id: string; address: string; displayName: string; type: string }
+type Attachment = DraftView["attachments"][number] & { uploading?: boolean }
+
+export type ComposerProps = {
+  draft: DraftView
+  variant: "inline" | "floating"
+  sendable?: Sendable[]
+  onClose: () => void
+  onUndone: (result: { draftId: string; threadId: string; mailboxId: string }) => void
+}
+
+export function Composer({ draft, variant, sendable, onClose, onUndone }: ComposerProps) {
+  const [mailboxId, setMailboxId] = useState(draft.mailboxId)
+  const [to, setTo] = useState<Recipient[]>(draft.to)
+  const [cc, setCc] = useState<Recipient[]>(draft.cc)
+  const [bcc, setBcc] = useState<Recipient[]>(draft.bcc)
+  const [showCc, setShowCc] = useState(draft.cc.length > 0 || draft.bcc.length > 0)
+  const [subject, setSubject] = useState(draft.subject)
+  const [html, setHtml] = useState(draft.html)
+  const [attachments, setAttachments] = useState<Attachment[]>(draft.attachments)
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle")
+  const [sending, setSending] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const dirty = useRef(false)
+  const latest = useRef({ mailboxId, to, cc, bcc, subject, html })
+  latest.current = { mailboxId, to, cc, bcc, subject, html }
+
+  const save = useCallback(async () => {
+    if (!dirty.current) return
+    dirty.current = false
+    setSaveState("saving")
+    try {
+      const s = latest.current
+      await saveDraft({
+        data: {
+          draftId: draft.id,
+          mailboxId: s.mailboxId,
+          to: s.to,
+          cc: s.cc,
+          bcc: s.bcc,
+          subject: s.subject,
+          html: s.html,
+        },
+      })
+      setSaveState("saved")
+    } catch {
+      dirty.current = true
+      setSaveState("error")
+    }
+  }, [draft.id])
+
+  useEffect(() => {
+    dirty.current = true
+    const t = setTimeout(() => void save(), 1200)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mailboxId, to, cc, bcc, subject, html])
+
+  useEffect(() => {
+    dirty.current = false
+    return () => {
+      void save()
+    }
+  }, [save])
+
+  const editor = useComposeEditor({
+    content: draft.html,
+    onChange: setHtml,
+    onSubmit: () => void send(),
+    autofocus: draft.mode !== "new",
+  })
+
+  async function upload(files: FileList | File[]) {
+    for (const file of Array.from(files)) {
+      const tempId = `tmp-${crypto.randomUUID()}`
+      setAttachments((a) => [...a, { id: tempId, filename: file.name, size: file.size, mime: file.type, uploading: true }])
+      try {
+        const res = await fetch(`/api/drafts/${draft.id}/attachments`, {
+          method: "POST",
+          headers: {
+            "content-type": file.type || "application/octet-stream",
+            "x-filename": encodeURIComponent(file.name),
+          },
+          body: file,
+        })
+        const body = (await res.json()) as Attachment & { message?: string }
+        if (!res.ok) throw new Error(body.message ?? "Upload failed")
+        setAttachments((a) => a.map((x) => (x.id === tempId ? body : x)))
+      } catch (err) {
+        setAttachments((a) => a.filter((x) => x.id !== tempId))
+        toast.error(`${file.name}: ${err instanceof Error ? err.message : "Upload failed"}`)
+      }
+    }
+  }
+
+  async function removeAttachment(id: string) {
+    setAttachments((a) => a.filter((x) => x.id !== id))
+    await removeDraftAttachment({ data: { draftId: draft.id, attachmentId: id } }).catch(() => {})
+  }
+
+  async function send() {
+    if (sending) return
+    const s = latest.current
+    if (s.to.length + s.cc.length + s.bcc.length === 0) {
+      toast.error("Add at least one recipient.")
+      return
+    }
+    const bad = [...s.to, ...s.cc, ...s.bcc].find((r) => !isValidEmail(r.address))
+    if (bad) {
+      toast.error(`"${bad.address}" isn't a valid email address.`)
+      return
+    }
+    if (attachments.some((a) => a.uploading)) {
+      toast.error("Wait for attachments to finish uploading.")
+      return
+    }
+    if (!s.subject.trim() && draft.mode === "new" && !window.confirm("Send without a subject?")) return
+
+    setSending(true)
+    try {
+      dirty.current = true
+      await save()
+      const result = await sendDraft({ data: { draftId: draft.id } })
+      onClose()
+      toast("Sending…", {
+        duration: result.undoSeconds * 1000,
+        action: {
+          label: "Undo",
+          onAction: async () => {
+            const undone = await undoSend({ data: { messageId: result.messageId } })
+            if (undone.undone) onUndone(undone)
+            else toast("Too late, it was already sent.")
+          },
+        },
+      })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+      setSending(false)
+    }
+  }
+
+  async function discard() {
+    await deleteDraft({ data: { draftId: draft.id } }).catch(() => {})
+    dirty.current = false
+    onClose()
+    toast("Draft discarded")
+  }
+
+  const totalSize = attachments.reduce((n, a) => n + a.size, 0)
+
+  return (
+    <div
+      className={cn(
+        "relative flex min-h-0 flex-col bg-card",
+        variant === "inline" ? "rounded-lg border" : "h-full",
+        dragging && "ring-2 ring-primary",
+      )}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault()
+          setDragging(true)
+        }
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        if (e.dataTransfer.files.length) {
+          e.preventDefault()
+          setDragging(false)
+          void upload(e.dataTransfer.files)
+        }
+      }}
+    >
+      <div className="flex flex-col divide-y border-b px-3">
+        {draft.mode === "new" && sendable && sendable.length > 1 && (
+          <div className="flex items-center gap-2 py-1">
+            <span className="w-10 shrink-0 text-xs text-muted-foreground">From</span>
+            <Select
+              value={mailboxId}
+              onValueChange={(v) => setMailboxId(v as string)}
+              items={sendable.map((m) => ({ value: m.id, label: `${m.displayName} <${m.address}>` }))}
+            >
+              <SelectTrigger aria-label="From" className="h-7 border-none bg-transparent px-0 shadow-none dark:bg-transparent">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {sendable.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.displayName} &lt;{m.address}&gt;
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        <div className="flex items-start gap-1 py-0.5">
+          <RecipientInput label="To" value={to} onChange={setTo} autoFocus={draft.mode === "new" || draft.mode === "forward"} />
+          {!showCc && (
+            <Button variant="ghost" size="sm" className="mt-0.5 text-muted-foreground" onClick={() => setShowCc(true)}>
+              Cc Bcc
+            </Button>
+          )}
+        </div>
+        {showCc && (
+          <>
+            <div className="py-0.5">
+              <RecipientInput label="Cc" value={cc} onChange={setCc} />
+            </div>
+            <div className="py-0.5">
+              <RecipientInput label="Bcc" value={bcc} onChange={setBcc} />
+            </div>
+          </>
+        )}
+        {(draft.mode === "new" || draft.mode === "forward") && (
+          <div className="flex items-center gap-2 py-0.5">
+            <span className="w-10 shrink-0 text-xs text-muted-foreground">Subject</span>
+            <Input
+              aria-label="Subject"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              className="h-8 border-none bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
+            />
+          </div>
+        )}
+      </div>
+
+      <ComposeEditor editor={editor} className={variant === "inline" ? "max-h-[50vh]" : undefined} />
+
+      {attachments.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5 px-3 pb-2">
+          {attachments.map((a) => (
+            <li key={a.id} className="flex max-w-60 items-center gap-1.5 rounded-md border bg-muted/40 py-0.5 pr-0.5 pl-2 text-xs">
+              {a.uploading ? <Spinner className="size-3" /> : <PaperclipIcon className="size-3 text-muted-foreground" />}
+              <span className="min-w-0 flex-1 truncate">{a.filename}</span>
+              <span className="text-muted-foreground">{formatBytes(a.size)}</span>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Remove ${a.filename}`}
+                disabled={a.uploading}
+                onClick={() => removeAttachment(a.id)}
+              >
+                <XIcon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 border-t px-2 py-1.5">
+        <Button size="lg" onClick={() => void send()} disabled={sending}>
+          {sending ? <Spinner data-icon="inline-start" /> : <PaperPlaneRightIcon data-icon="inline-start" />}
+          Send
+        </Button>
+        <EditorToolbar editor={editor} />
+        <Button variant="ghost" size="icon-sm" aria-label="Attach files" onClick={() => fileInput.current?.click()}>
+          <PaperclipIcon />
+        </Button>
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            if (e.target.files?.length) void upload(e.target.files)
+            e.target.value = ""
+          }}
+        />
+        <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">
+          {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Draft saved" : saveState === "error" ? "Not saved" : ""}
+          {totalSize > 0 && ` · ${formatBytes(totalSize)}`}
+        </span>
+        <Button variant="ghost" size="icon-sm" aria-label="Discard draft" onClick={discard}>
+          <TrashIcon />
+        </Button>
+      </div>
+    </div>
+  )
+}

@@ -15,6 +15,7 @@ const STATUS: Record<string, DeliveryStatus> = {
 
 const TERMINAL_RANK: Record<DeliveryStatus, number> = {
   queued: 0,
+  sending: 0,
   sent: 1,
   deferred: 2,
   delivered: 3,

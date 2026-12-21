@@ -276,9 +276,12 @@ export const messages = sqliteTable(
     authSpf: text("auth_spf"),
     authDkim: text("auth_dkim"),
     authDmarc: text("auth_dmarc"),
+    composeMode: text("compose_mode", { enum: ["new", "reply", "reply_all", "forward"] }),
+    sourceMessageId: text("source_message_id"),
     deliveryStatus: text("delivery_status", {
       enum: [
         "queued",
+        "sending",
         "sent",
         "delivered",
         "deferred",

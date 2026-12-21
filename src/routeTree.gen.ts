@@ -17,6 +17,7 @@ import { Route as MailIndexRouteImport } from './routes/mail.index'
 import { Route as ApiAttachmentsIdRouteImport } from './routes/api/attachments/$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as MailMailboxIdViewRouteImport } from './routes/mail.$mailboxId.$view'
+import { Route as ApiDraftsDraftIdAttachmentsRouteImport } from './routes/api/drafts/$draftId/attachments'
 import { Route as MailMailboxIdViewIndexRouteImport } from './routes/mail.$mailboxId.$view.index'
 import { Route as MailMailboxIdViewThreadIdRouteImport } from './routes/mail.$mailboxId.$view.$threadId'
 
@@ -60,6 +61,12 @@ const MailMailboxIdViewRoute = MailMailboxIdViewRouteImport.update({
   path: '/$mailboxId/$view',
   getParentRoute: () => MailRoute,
 } as any)
+const ApiDraftsDraftIdAttachmentsRoute =
+  ApiDraftsDraftIdAttachmentsRouteImport.update({
+    id: '/api/drafts/$draftId/attachments',
+    path: '/api/drafts/$draftId/attachments',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const MailMailboxIdViewIndexRoute = MailMailboxIdViewIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -81,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/api/attachments/$id': typeof ApiAttachmentsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/mail/$mailboxId/$view': typeof MailMailboxIdViewRouteWithChildren
+  '/api/drafts/$draftId/attachments': typeof ApiDraftsDraftIdAttachmentsRoute
   '/mail/$mailboxId/$view/$threadId': typeof MailMailboxIdViewThreadIdRoute
   '/mail/$mailboxId/$view/': typeof MailMailboxIdViewIndexRoute
 }
@@ -91,6 +99,7 @@ export interface FileRoutesByTo {
   '/mail': typeof MailIndexRoute
   '/api/attachments/$id': typeof ApiAttachmentsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/drafts/$draftId/attachments': typeof ApiDraftsDraftIdAttachmentsRoute
   '/mail/$mailboxId/$view/$threadId': typeof MailMailboxIdViewThreadIdRoute
   '/mail/$mailboxId/$view': typeof MailMailboxIdViewIndexRoute
 }
@@ -104,6 +113,7 @@ export interface FileRoutesById {
   '/api/attachments/$id': typeof ApiAttachmentsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/mail/$mailboxId/$view': typeof MailMailboxIdViewRouteWithChildren
+  '/api/drafts/$draftId/attachments': typeof ApiDraftsDraftIdAttachmentsRoute
   '/mail/$mailboxId/$view/$threadId': typeof MailMailboxIdViewThreadIdRoute
   '/mail/$mailboxId/$view/': typeof MailMailboxIdViewIndexRoute
 }
@@ -118,6 +128,7 @@ export interface FileRouteTypes {
     | '/api/attachments/$id'
     | '/api/auth/$'
     | '/mail/$mailboxId/$view'
+    | '/api/drafts/$draftId/attachments'
     | '/mail/$mailboxId/$view/$threadId'
     | '/mail/$mailboxId/$view/'
   fileRoutesByTo: FileRoutesByTo
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/mail'
     | '/api/attachments/$id'
     | '/api/auth/$'
+    | '/api/drafts/$draftId/attachments'
     | '/mail/$mailboxId/$view/$threadId'
     | '/mail/$mailboxId/$view'
   id:
@@ -140,6 +152,7 @@ export interface FileRouteTypes {
     | '/api/attachments/$id'
     | '/api/auth/$'
     | '/mail/$mailboxId/$view'
+    | '/api/drafts/$draftId/attachments'
     | '/mail/$mailboxId/$view/$threadId'
     | '/mail/$mailboxId/$view/'
   fileRoutesById: FileRoutesById
@@ -151,6 +164,7 @@ export interface RootRouteChildren {
   SetupRoute: typeof SetupRoute
   ApiAttachmentsIdRoute: typeof ApiAttachmentsIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiDraftsDraftIdAttachmentsRoute: typeof ApiDraftsDraftIdAttachmentsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -211,6 +225,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MailMailboxIdViewRouteImport
       parentRoute: typeof MailRoute
     }
+    '/api/drafts/$draftId/attachments': {
+      id: '/api/drafts/$draftId/attachments'
+      path: '/api/drafts/$draftId/attachments'
+      fullPath: '/api/drafts/$draftId/attachments'
+      preLoaderRoute: typeof ApiDraftsDraftIdAttachmentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mail/$mailboxId/$view/': {
       id: '/mail/$mailboxId/$view/'
       path: '/'
@@ -260,6 +281,7 @@ const rootRouteChildren: RootRouteChildren = {
   SetupRoute: SetupRoute,
   ApiAttachmentsIdRoute: ApiAttachmentsIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiDraftsDraftIdAttachmentsRoute: ApiDraftsDraftIdAttachmentsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

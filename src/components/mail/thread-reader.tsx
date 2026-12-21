@@ -1,7 +1,10 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useNavigate, useRouter } from "@tanstack/react-router"
 import {
   ArchiveIcon,
+  ArrowBendDoubleUpLeftIcon,
+  ArrowBendUpLeftIcon,
+  ArrowBendUpRightIcon,
   ArrowLeftIcon,
   CheckCircleIcon,
   DownloadSimpleIcon,
@@ -22,6 +25,9 @@ import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { EmailFrame } from "@/components/mail/email-frame"
+import { Composer } from "@/components/compose/composer"
+import { Spinner } from "@/components/ui/spinner"
+import { createDraft, getDraft, type DraftView } from "@/server/fns/compose"
 import { displayName, formatBytes, formatFullDate, formatListDate, initials } from "@/lib/format"
 import { threadAction, type MessageView, type ThreadAction, type View, type getThread } from "@/server/fns/mail"
 
@@ -33,6 +39,37 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
   const { thread, messages } = data
   const sent = messages.filter((m) => !m.isDraft)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(sent.slice(-1).map((m) => m.id)))
+  const [draft, setDraft] = useState<DraftView | null>(null)
+  const [opening, setOpening] = useState(false)
+  const existingDraftId = data.draftIds[0]
+
+  useEffect(() => {
+    if (!existingDraftId || draft) return
+    let cancelled = false
+    void getDraft({ data: { draftId: existingDraftId } }).then((d) => !cancelled && setDraft(d))
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [existingDraftId])
+
+  async function startReply(mode: "reply" | "reply_all" | "forward", sourceMessageId: string) {
+    if (draft) {
+      toast("Finish or discard the draft you're writing first.")
+      return
+    }
+    setOpening(true)
+    try {
+      setDraft(await createDraft({ data: { mailboxId: thread.mailboxId, mode, sourceMessageId } }))
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    } finally {
+      setOpening(false)
+    }
+  }
+
+  const last = sent[sent.length - 1]
+  const canReplyAll = last ? last.to.length + last.cc.length > 1 : false
 
   async function act(action: ThreadAction, label: string, leave: boolean) {
     try {
@@ -120,6 +157,7 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
               <MessageCard
                 key={m.id}
                 message={m}
+                onReply={(mode) => startReply(mode, m.id)}
                 open={expanded.has(m.id)}
                 onToggle={() =>
                   setExpanded((s) => {
@@ -132,6 +170,42 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
               />
             ))}
           </ol>
+
+          {draft ? (
+            <Composer
+              key={draft.id}
+              draft={draft}
+              variant="inline"
+              onClose={() => {
+                setDraft(null)
+                if (sent.length === 0) void navigate({ to: "/mail/$mailboxId/$view", params: { mailboxId, view } })
+                void router.invalidate()
+              }}
+              onUndone={async (r) => {
+                setDraft(await getDraft({ data: { draftId: r.draftId } }))
+                void router.invalidate()
+              }}
+            />
+          ) : (
+            last && (
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" disabled={opening} onClick={() => startReply("reply", last.id)}>
+                  {opening ? <Spinner data-icon="inline-start" /> : <ArrowBendUpLeftIcon data-icon="inline-start" />}
+                  Reply
+                </Button>
+                {canReplyAll && (
+                  <Button variant="outline" disabled={opening} onClick={() => startReply("reply_all", last.id)}>
+                    <ArrowBendDoubleUpLeftIcon data-icon="inline-start" />
+                    Reply all
+                  </Button>
+                )}
+                <Button variant="outline" disabled={opening} onClick={() => startReply("forward", last.id)}>
+                  <ArrowBendUpRightIcon data-icon="inline-start" />
+                  Forward
+                </Button>
+              </div>
+            )
+          )}
         </div>
       </div>
     </div>
@@ -165,7 +239,17 @@ function recipientsLine(m: MessageView) {
   return `to ${to || "undisclosed recipients"}${cc ? `, cc ${cc}` : ""}`
 }
 
-function MessageCard({ message: m, open, onToggle }: { message: MessageView; open: boolean; onToggle: () => void }) {
+function MessageCard({
+  message: m,
+  open,
+  onToggle,
+  onReply,
+}: {
+  message: MessageView
+  open: boolean
+  onToggle: () => void
+  onReply: (mode: "reply" | "reply_all" | "forward") => void
+}) {
   const [showImages, setShowImages] = useState(false)
   const suspicious = m.direction === "in" && m.auth.dmarc === "fail"
 
@@ -227,7 +311,7 @@ function MessageCard({ message: m, open, onToggle }: { message: MessageView; ope
             <div className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{m.text ?? ""}</div>
           )}
           {m.attachments.length > 0 && (
-            <ul className="flex flex-wrap gap-2">
+            <ul className="flex flex-wrap gap-2" aria-label="Attachments">
               {m.attachments.map((a) => (
                 <li key={a.id} className="flex max-w-72 items-center rounded-md border text-xs">
                   <a
@@ -251,6 +335,16 @@ function MessageCard({ message: m, open, onToggle }: { message: MessageView; ope
               ))}
             </ul>
           )}
+          <div className="flex gap-1">
+            <Button variant="ghost" size="sm" onClick={() => onReply("reply")}>
+              <ArrowBendUpLeftIcon data-icon="inline-start" />
+              Reply
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => onReply("forward")}>
+              <ArrowBendUpRightIcon data-icon="inline-start" />
+              Forward
+            </Button>
+          </div>
         </div>
       )}
     </li>

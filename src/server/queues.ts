@@ -1,5 +1,6 @@
 import { handleDeliveryEvent } from "@/server/mail/delivery-events"
 import { ingestInbound, type InboundJob } from "@/server/mail/ingest"
+import { processOutbound, type OutboundJob } from "@/server/mail/outbound"
 
 export async function handleQueue(batch: MessageBatch, _env: Env): Promise<void> {
   const name = batch.queue
@@ -31,7 +32,15 @@ export async function handleQueue(batch: MessageBatch, _env: Env): Promise<void>
   }
 
   if (name.endsWith("-outbound")) {
-    batch.ackAll()
+    for (const msg of batch.messages) {
+      try {
+        await processOutbound(msg.body as OutboundJob, msg.attempts, 5)
+        msg.ack()
+      } catch (err) {
+        console.error("outbound failed", (msg.body as OutboundJob).messageId, err)
+        msg.retry({ delaySeconds: Math.min(30 * 2 ** msg.attempts, 1800) })
+      }
+    }
     return
   }
 

@@ -1,9 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { getAuth } from "@/server/auth"
+import { AuthNotConfiguredError, getAuth } from "@/server/auth"
 
 async function handle({ request }: { request: Request }) {
-  const auth = await getAuth()
-  return auth.handler(request)
+  try {
+    const auth = await getAuth()
+    return auth.handler(request)
+  } catch (err) {
+    if (err instanceof AuthNotConfiguredError) {
+      return Response.json({ message: err.message }, { status: 503 })
+    }
+    throw err
+  }
 }
 
 export const Route = createFileRoute("/api/auth/$")({

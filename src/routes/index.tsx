@@ -1,19 +1,36 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect, useRouter } from "@tanstack/react-router"
 import { Button } from "@/components/ui/button"
+import { authClient } from "@/lib/auth-client"
 
-export const Route = createFileRoute("/")({ component: App })
+export const Route = createFileRoute("/")({
+  beforeLoad: ({ context }) => {
+    if (!context.boot.setupCompleted) throw redirect({ to: "/setup" })
+    if (!context.boot.user) throw redirect({ to: "/login" })
+  },
+  component: Home,
+})
 
-function App() {
+function Home() {
+  const { boot } = Route.useRouteContext()
+  const router = useRouter()
   return (
-    <div className="flex min-h-svh p-6">
-      <div className="flex max-w-md min-w-0 flex-col gap-4 text-sm leading-loose">
-        <div>
-          <h1 className="font-medium">Project ready!</h1>
-          <p>You may now add components and start building.</p>
-          <p>We&apos;ve already added the button component for you.</p>
-          <Button className="mt-2">Button</Button>
-        </div>
+    <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-4 p-6">
+      <div>
+        <h1 className="text-lg font-medium">{boot.teamName ?? "Posto"}</h1>
+        <p className="text-sm text-muted-foreground">
+          Signed in as {boot.user?.email}. The inbox is coming next.
+        </p>
       </div>
-    </div>
+      <Button
+        variant="outline"
+        className="self-start"
+        onClick={async () => {
+          await authClient.signOut()
+          await router.invalidate()
+        }}
+      >
+        Sign out
+      </Button>
+    </main>
   )
 }

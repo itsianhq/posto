@@ -47,6 +47,7 @@ export function RecipientInput({
 }) {
   const anchor = useComboboxAnchor()
   const [query, setQuery] = useState("")
+  const [wantOpen, setWantOpen] = useState(false)
   const known = useRef(new Map<string, string>())
   for (const r of value) if (r.name) known.current.set(r.address, r.name)
 
@@ -85,6 +86,8 @@ export function RecipientInput({
     return leftover
   }
 
+  const hasSuggestions = Array.isArray(suggestions.items) && suggestions.items.length > 0
+
   const labelFor = (address: string) => {
     const name = known.current.get(address)
     return name ? `${name}` : address
@@ -99,6 +102,8 @@ export function RecipientInput({
         filter={false}
         items={suggestions.items}
         status={suggestions.status}
+        open={wantOpen && hasSuggestions && query.trim().length > 0}
+        onOpenChange={(open) => setWantOpen(open)}
         value={value.map((r) => r.address)}
         itemToLabel={(v: string) => labelFor(v)}
         onValueChange={(next: string[]) => {
@@ -133,6 +138,7 @@ export function RecipientInput({
             return
           }
           setQuery(q)
+          setWantOpen(true)
           if (!details.composing) suggestions.setQuery(q)
         }}
       >
@@ -166,7 +172,7 @@ export function RecipientInput({
             }}
           />
         </ComboboxChips>
-        <ComboboxContent anchor={anchor} className="data-empty:hidden">
+        <ComboboxContent anchor={anchor}>
           <ComboboxList>
             {(item: Suggestion) => (
               <ComboboxItem key={item.value} value={item.value} label={item.label}>

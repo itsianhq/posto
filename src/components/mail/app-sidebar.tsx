@@ -1,11 +1,5 @@
 import { Link, useParams, useRouter } from "@tanstack/react-router"
-import {
-  CaretUpDownIcon,
-  PencilSimpleIcon,
-  SignOutIcon,
-  UserIcon,
-  UsersThreeIcon,
-} from "@phosphor-icons/react"
+import { CaretUpDownIcon, PencilSimpleIcon, SignOutIcon } from "@phosphor-icons/react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -22,18 +16,18 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
+import { MailboxSwitcher } from "@/components/mail/mailbox-switcher"
 import { VIEW_META, VIEW_ORDER } from "@/components/mail/views"
 import { authClient } from "@/lib/auth-client"
 import { initials } from "@/lib/format"
-import type { getSidebar } from "@/server/fns/mail"
 import type { View } from "@/lib/mail-views"
+import type { getSidebar } from "@/server/fns/mail"
 
 type SidebarData = Awaited<ReturnType<typeof getSidebar>>
 
@@ -44,10 +38,8 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
 
   return (
     <Sidebar>
-      <SidebarHeader className="gap-3">
-        <div className="flex items-center justify-between px-2 pt-1">
-          <span className="truncate text-sm font-semibold">{teamName}</span>
-        </div>
+      <SidebarHeader className="gap-2">
+        {current && <MailboxSwitcher teamName={teamName} mailboxes={data.mailboxes} current={current} />}
         {current && (
           <Button
             className="w-full justify-start"
@@ -67,35 +59,8 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Mailboxes</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {data.mailboxes.map((m) => {
-                const Icon = m.type === "shared" ? UsersThreeIcon : UserIcon
-                return (
-                  <SidebarMenuItem key={m.id}>
-                    <SidebarMenuButton
-                      isActive={m.id === current?.id}
-                      tooltip={m.address}
-                      render={
-                        <Link to="/mail/$mailboxId/$view" params={{ mailboxId: m.id, view: "inbox" }} />
-                      }
-                    >
-                      <Icon />
-                      <span className="truncate">{m.type === "shared" ? m.displayName : m.address}</span>
-                    </SidebarMenuButton>
-                    {m.unread > 0 && <SidebarMenuBadge>{m.unread}</SidebarMenuBadge>}
-                  </SidebarMenuItem>
-                )
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
         {current && (
           <SidebarGroup>
-            <SidebarGroupLabel className="truncate">{current.address}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {VIEW_ORDER.filter((v) => !VIEW_META[v].sharedOnly || current.type === "shared").map((v) => {

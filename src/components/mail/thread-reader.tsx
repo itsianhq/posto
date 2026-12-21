@@ -255,27 +255,35 @@ function MessageCard({
 
   return (
     <li className="rounded-lg border bg-card">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex w-full items-start gap-3 rounded-lg p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Avatar className="size-8">
-          <AvatarFallback>{initials(displayName(m.from))}</AvatarFallback>
-        </Avatar>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex items-baseline gap-2">
-            <span className="truncate text-sm font-medium">{displayName(m.from)}</span>
-            {open && m.from.name && <span className="truncate text-xs text-muted-foreground">&lt;{m.from.address}&gt;</span>}
-            <span className="ml-auto shrink-0 text-xs text-muted-foreground" title={formatFullDate(m.date)}>
-              {open ? formatFullDate(m.date) : formatListDate(m.date)}
+      <div className="flex items-start gap-1 pr-2">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-start gap-3 rounded-lg p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Avatar className="size-8">
+            <AvatarFallback>{initials(displayName(m.from))}</AvatarFallback>
+          </Avatar>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex items-baseline gap-2">
+              <span className="truncate text-sm font-medium">{displayName(m.from)}</span>
+              {open && m.from.name && <span className="truncate text-xs text-muted-foreground">&lt;{m.from.address}&gt;</span>}
+              <span className="ml-auto shrink-0 text-xs text-muted-foreground" title={formatFullDate(m.date)}>
+                {open ? formatFullDate(m.date) : formatListDate(m.date)}
+              </span>
             </span>
+            <span className="truncate text-xs text-muted-foreground">{open ? recipientsLine(m) : m.snippet}</span>
           </span>
-          <span className="truncate text-xs text-muted-foreground">{open ? recipientsLine(m) : m.snippet}</span>
-        </span>
-        {m.direction === "out" && m.deliveryStatus && <DeliveryBadge status={m.deliveryStatus} />}
-      </button>
+          {m.direction === "out" && m.deliveryStatus && <DeliveryBadge status={m.deliveryStatus} />}
+        </button>
+        {open && (
+          <div className="flex shrink-0 items-center pt-2.5">
+            <ToolbarButton label="Reply" icon={ArrowBendUpLeftIcon} onClick={() => onReply("reply")} />
+            <ToolbarButton label="Forward" icon={ArrowBendUpRightIcon} onClick={() => onReply("forward")} />
+          </div>
+        )}
+      </div>
 
       {open && (
         <div className="flex flex-col gap-3 px-3 pb-3">
@@ -335,16 +343,6 @@ function MessageCard({
               ))}
             </ul>
           )}
-          <div className="flex gap-1">
-            <Button variant="ghost" size="sm" onClick={() => onReply("reply")}>
-              <ArrowBendUpLeftIcon data-icon="inline-start" />
-              Reply
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => onReply("forward")}>
-              <ArrowBendUpRightIcon data-icon="inline-start" />
-              Forward
-            </Button>
-          </div>
         </div>
       )}
     </li>

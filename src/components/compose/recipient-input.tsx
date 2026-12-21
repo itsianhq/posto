@@ -166,7 +166,7 @@ export function RecipientInput({
             }}
           />
         </ComboboxChips>
-        <ComboboxContent anchor={anchor}>
+        <ComboboxContent anchor={anchor} className="data-empty:hidden">
           <ComboboxList>
             {(item: Suggestion) => (
               <ComboboxItem key={item.value} value={item.value} label={item.label}>

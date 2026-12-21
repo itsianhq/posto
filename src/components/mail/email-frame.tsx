@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 
 const BASE_CSS = `
-  html,body{margin:0;padding:0;background:#fff;color:#1a1a1a}
+  html,body{margin:0;padding:0;background:#fff;color:#1a1a1a;height:auto}
   body{font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-wrap:anywhere;padding:2px}
   img{max-width:100%;height:auto}
   table{max-width:100%}
@@ -22,16 +22,18 @@ function buildDoc(html: string, allowRemote: boolean) {
  */
 export function EmailFrame({ html, allowRemote, title }: { html: string; allowRemote: boolean; title: string }) {
   const ref = useRef<HTMLIFrameElement>(null)
-  const [height, setHeight] = useState(120)
+  const [height, setHeight] = useState(0)
 
   useEffect(() => {
     const frame = ref.current
     if (!frame) return
     let observer: ResizeObserver | undefined
     const measure = () => {
-      const doc = frame.contentDocument
-      if (!doc?.documentElement) return
-      setHeight(Math.max(40, doc.documentElement.scrollHeight))
+      const body = frame.contentDocument?.body
+      if (!body) return
+      // The document's scrollHeight never drops below the frame's own height, so measure the body.
+      const rect = body.getBoundingClientRect()
+      setHeight(Math.max(24, Math.ceil(rect.height + rect.top)))
     }
     const onLoad = () => {
       measure()
@@ -55,7 +57,7 @@ export function EmailFrame({ html, allowRemote, title }: { html: string; allowRe
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       srcDoc={buildDoc(html, allowRemote)}
       style={{ height }}
-      className="block w-full rounded-md border bg-white"
+      className="block w-full bg-white"
     />
   )
 }

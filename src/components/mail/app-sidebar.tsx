@@ -6,7 +6,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -100,7 +99,7 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
                 <CaretUpDownIcon />
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" className="w-56">
-                <DropdownMenuLabel>{data.user.email}</DropdownMenuLabel>
+                <div className="truncate px-2 py-1.5 text-xs text-muted-foreground">{data.user.email}</div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={async () => {

@@ -117,7 +117,7 @@ export function MailboxSwitcher({
             <CaretUpDownIcon className="text-muted-foreground" />
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-72" side="bottom">
-            <DropdownMenuLabel className="text-xs text-muted-foreground">{teamName}</DropdownMenuLabel>
+            <div className="px-2 py-1.5 text-xs text-muted-foreground">{teamName}</div>
             {personal.length > 0 && (
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="text-[0.625rem] tracking-wide text-muted-foreground uppercase">

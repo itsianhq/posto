@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 const BASE_CSS = `
   html,body{margin:0;padding:0;background:#fff;color:#1a1a1a;height:auto}
@@ -22,33 +22,28 @@ function buildDoc(html: string, allowRemote: boolean) {
  */
 export function EmailFrame({ html, allowRemote, title }: { html: string; allowRemote: boolean; title: string }) {
   const ref = useRef<HTMLIFrameElement>(null)
+  const observer = useRef<ResizeObserver | null>(null)
   const [height, setHeight] = useState(0)
 
-  useEffect(() => {
-    const frame = ref.current
-    if (!frame) return
-    let observer: ResizeObserver | undefined
+  const attach = useCallback(() => {
+    const body = ref.current?.contentDocument?.body
+    if (!body) return
+    // The document's scrollHeight never drops below the frame's own height, so measure the body.
     const measure = () => {
-      const body = frame.contentDocument?.body
-      if (!body) return
-      // The document's scrollHeight never drops below the frame's own height, so measure the body.
       const rect = body.getBoundingClientRect()
       setHeight(Math.max(24, Math.ceil(rect.height + rect.top)))
     }
-    const onLoad = () => {
-      measure()
-      const body = frame.contentDocument?.body
-      if (body) {
-        observer = new ResizeObserver(measure)
-        observer.observe(body)
-      }
-    }
-    frame.addEventListener("load", onLoad)
-    return () => {
-      frame.removeEventListener("load", onLoad)
-      observer?.disconnect()
-    }
-  }, [html, allowRemote])
+    measure()
+    observer.current?.disconnect()
+    observer.current = new ResizeObserver(measure)
+    observer.current.observe(body)
+  }, [])
+
+  useEffect(() => {
+    // A srcdoc frame can finish loading before React attaches onLoad, e.g. during hydration.
+    if (ref.current?.contentDocument?.readyState === "complete") attach()
+    return () => observer.current?.disconnect()
+  }, [html, allowRemote, attach])
 
   return (
     <iframe
@@ -56,6 +51,7 @@ export function EmailFrame({ html, allowRemote, title }: { html: string; allowRe
       title={title}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       srcDoc={buildDoc(html, allowRemote)}
+      onLoad={attach}
       style={{ height }}
       className="block w-full bg-white"
     />

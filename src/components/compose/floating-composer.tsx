@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { MinusIcon, XIcon } from "@phosphor-icons/react"
 import { cn } from "cn"
@@ -11,12 +11,27 @@ import { createDraft, getDraft, listSendableMailboxes, type DraftView } from "@/
 
 type Sendable = Awaited<ReturnType<typeof listSendableMailboxes>>
 
+// Effects can run twice for one mount, so share in-flight loads instead of starting two.
+const inflight = new Map<string, Promise<DraftView>>()
+
+function loadDraft(compose: string, mailboxId: string) {
+  const key = compose === "new" ? `new:${mailboxId}` : compose
+  let p = inflight.get(key)
+  if (!p) {
+    p = compose === "new"
+      ? createDraft({ data: { mailboxId, mode: "new" } })
+      : getDraft({ data: { draftId: compose } })
+    inflight.set(key, p)
+    void p.finally(() => setTimeout(() => inflight.delete(key), 0)).catch(() => {})
+  }
+  return p
+}
+
 export function FloatingComposer({ compose, mailboxId, view }: { compose: string; mailboxId: string; view: View }) {
   const navigate = useNavigate()
   const [draft, setDraft] = useState<DraftView | null>(null)
   const [sendable, setSendable] = useState<Sendable>([])
   const [minimized, setMinimized] = useState(false)
-  const started = useRef<string | null>(null)
 
   const setParam = (value: string | undefined) =>
     navigate({
@@ -27,30 +42,29 @@ export function FloatingComposer({ compose, mailboxId, view }: { compose: string
     })
 
   useEffect(() => {
-    if (started.current === compose) return
-    started.current = compose
-    let cancelled = false
-    void listSendableMailboxes().then((rows) => !cancelled && setSendable(rows))
-    const load = async () => {
-      try {
-        if (compose === "new") {
-          const created = await createDraft({ data: { mailboxId, mode: "new" } })
-          if (cancelled) return
-          started.current = created.id
-          setDraft(created)
-          await setParam(created.id)
-        } else if (draft?.id !== compose) {
-          const existing = await getDraft({ data: { draftId: compose } })
-          if (!cancelled) setDraft(existing)
-        }
-      } catch (err) {
+    let active = true
+    void listSendableMailboxes().then((rows) => active && setSendable(rows))
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (draft && draft.id === compose) return
+    let active = true
+    loadDraft(compose, mailboxId)
+      .then(async (d) => {
+        if (!active) return
+        setDraft(d)
+        if (compose === "new") await setParam(d.id)
+      })
+      .catch(async (err) => {
+        if (!active) return
         toast.error(err instanceof Error ? err.message : String(err))
         await setParam(undefined)
-      }
-    }
-    void load()
+      })
     return () => {
-      cancelled = true
+      active = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [compose])
@@ -86,7 +100,6 @@ export function FloatingComposer({ compose, mailboxId, view }: { compose: string
             sendable={sendable}
             onClose={close}
             onUndone={(r) => {
-              started.current = null
               void navigate({
                 to: "/mail/$mailboxId/$view",
                 params: { mailboxId: r.mailboxId, view },

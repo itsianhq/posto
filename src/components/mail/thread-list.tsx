@@ -233,6 +233,7 @@ function ThreadRow({
   onCheck: (v: boolean) => void
 }) {
   const senders = t.senders.length ? t.senders.join(", ") : "(no sender)"
+  const unread = t.unread && !active
   return (
     <li
       className={cn(
@@ -254,16 +255,16 @@ function ThreadRow({
         className="flex min-w-0 flex-1 flex-col gap-0.5 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring"
       >
         <span className="flex items-center gap-2">
-          {t.unread && <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
-          <span className={cn("min-w-0 flex-1 truncate text-sm", t.unread ? "font-semibold" : "text-foreground/80")}>
+          {unread && <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
+          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-semibold" : "text-foreground/80")}>
             {senders}
             {t.messageCount > 1 && <span className="ml-1 text-xs font-normal text-muted-foreground">{t.messageCount}</span>}
           </span>
-          <span className={cn("shrink-0 text-xs", t.unread ? "font-medium" : "text-muted-foreground")}>
+          <span suppressHydrationWarning className={cn("shrink-0 text-xs", unread ? "font-medium" : "text-muted-foreground")}>
             {formatListDate(t.lastMessageAt)}
           </span>
         </span>
-        <span className={cn("truncate text-xs", t.unread ? "font-medium" : "text-foreground/80")}>
+        <span className={cn("truncate text-xs", unread ? "font-medium" : "text-foreground/80")}>
           {t.hasDraft && <span className="mr-1 text-destructive">Draft</span>}
           {t.subject || "(no subject)"}
         </span>

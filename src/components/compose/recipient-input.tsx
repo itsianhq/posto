@@ -21,12 +21,26 @@ type Suggestion = { value: string; label: string; name: string }
 const EMAIL = /^[^\s@<>()[\],;:"]+@[^\s@<>()[\],;:"]+\.[^\s@<>()[\],;:"]+$/
 const ENTRY = /(?:"?([^"<>,;]*?)"?\s*<([^<>\s]+)>)|([^\s<>,;]+@[^\s<>,;]+)/g
 
-export function parseRecipients(text: string): { found: Recipient[]; rest: string } {
+export function parseRecipients(text: string): {
+  found: Recipient[]
+  rest: string
+} {
   const found: Recipient[] = []
-  const rest = text.replace(ENTRY, (_m, name: string | undefined, bracketed: string | undefined, bare: string | undefined) => {
-    found.push({ name: (name ?? "").trim(), address: (bracketed ?? bare ?? "").toLowerCase() })
-    return ""
-  })
+  const rest = text.replace(
+    ENTRY,
+    (
+      _m,
+      name: string | undefined,
+      bracketed: string | undefined,
+      bare: string | undefined
+    ) => {
+      found.push({
+        name: (name ?? "").trim(),
+        address: (bracketed ?? bare ?? "").toLowerCase(),
+      })
+      return ""
+    }
+  )
   return { found, rest: rest.replace(/^[\s,;]+|[\s,;]+$/g, "") }
 }
 
@@ -47,7 +61,6 @@ export function RecipientInput({
 }) {
   const anchor = useComboboxAnchor()
   const [query, setQuery] = useState("")
-  const [wantOpen, setWantOpen] = useState(false)
   const known = useRef(new Map<string, string>())
   for (const r of value) if (r.name) known.current.set(r.address, r.name)
 
@@ -56,10 +69,14 @@ export function RecipientInput({
       const rows = await searchContacts({ data: { q } })
       return rows.map((c) => {
         if (c.name) known.current.set(c.address, c.name)
-        return { value: c.address, label: c.name ? `${c.name} <${c.address}>` : c.address, name: c.name }
+        return {
+          value: c.address,
+          label: c.name ? `${c.name} <${c.address}>` : c.address,
+          name: c.name,
+        }
       })
     },
-    { debounce: 150, minLength: 1 },
+    { debounce: 150, minLength: 1 }
   )
 
   function add(list: Recipient[]) {
@@ -68,7 +85,10 @@ export function RecipientInput({
     for (const r of list) {
       if (!r.address || have.has(r.address)) continue
       have.add(r.address)
-      next.push({ name: r.name || known.current.get(r.address) || "", address: r.address })
+      next.push({
+        name: r.name || known.current.get(r.address) || "",
+        address: r.address,
+      })
     }
     if (next.length !== value.length) onChange(next)
   }
@@ -86,7 +106,8 @@ export function RecipientInput({
     return leftover
   }
 
-  const hasSuggestions = Array.isArray(suggestions.items) && suggestions.items.length > 0
+  const hasSuggestions =
+    Array.isArray(suggestions.items) && suggestions.items.length > 0
 
   const labelFor = (address: string) => {
     const name = known.current.get(address)
@@ -95,15 +116,15 @@ export function RecipientInput({
 
   return (
     <div className="flex min-w-0 flex-1 items-start gap-2">
-      <span className="w-10 shrink-0 pt-1.5 text-xs text-muted-foreground">{label}</span>
+      <span className="w-10 shrink-0 pt-1.5 text-xs text-muted-foreground">
+        {label}
+      </span>
       <Combobox
         multiple
         allowCustomValue
         filter={false}
         items={suggestions.items}
         status={suggestions.status}
-        open={wantOpen && hasSuggestions && query.trim().length > 0}
-        onOpenChange={(open) => setWantOpen(open)}
         value={value.map((r) => r.address)}
         itemToLabel={(v: string) => labelFor(v)}
         onValueChange={(next: string[]) => {
@@ -119,7 +140,10 @@ export function RecipientInput({
           const merged = [...kept]
           for (const r of added) {
             if (!merged.some((m) => m.address === r.address)) {
-              merged.push({ name: r.name || known.current.get(r.address) || "", address: r.address })
+              merged.push({
+                name: r.name || known.current.get(r.address) || "",
+                address: r.address,
+              })
             }
           }
           onChange(merged)
@@ -131,6 +155,8 @@ export function RecipientInput({
             setQuery("")
             return
           }
+          // Closing the list asks to restore the text; keep what was typed instead.
+          if (details.reason !== "input-change") return
           if (/[,;]|\s$/.test(q) && q.includes("@")) {
             const left = commit(q, !/[,;\s]$/.test(q))
             setQuery(left)
@@ -138,11 +164,13 @@ export function RecipientInput({
             return
           }
           setQuery(q)
-          setWantOpen(true)
           if (!details.composing) suggestions.setQuery(q)
         }}
       >
-        <ComboboxChips ref={anchor} className="min-h-8 flex-1 border-none bg-transparent px-0 shadow-none focus-within:ring-0 dark:bg-transparent">
+        <ComboboxChips
+          ref={anchor}
+          className="min-h-8 flex-1 border-none bg-transparent px-0 shadow-none focus-within:ring-0 dark:bg-transparent"
+        >
           <ComboboxValue>
             {(addresses: string[]) =>
               addresses.map((address) => (
@@ -150,7 +178,10 @@ export function RecipientInput({
                   key={address}
                   value={address}
                   title={address}
-                  className={cn(!isValidEmail(address) && "bg-destructive/10 text-destructive")}
+                  className={cn(
+                    !isValidEmail(address) &&
+                      "bg-destructive/10 text-destructive"
+                  )}
                 >
                   {labelFor(address)}
                 </ComboboxChip>
@@ -172,18 +203,31 @@ export function RecipientInput({
             }}
           />
         </ComboboxChips>
-        <ComboboxContent anchor={anchor}>
-          <ComboboxList>
-            {(item: Suggestion) => (
-              <ComboboxItem key={item.value} value={item.value} label={item.label}>
-                <span className="flex min-w-0 flex-col">
-                  {item.name && <span className="truncate">{item.name}</span>}
-                  <span className={cn("truncate", item.name && "text-muted-foreground")}>{item.value}</span>
-                </span>
-              </ComboboxItem>
-            )}
-          </ComboboxList>
-        </ComboboxContent>
+        {hasSuggestions && query.trim() && (
+          <ComboboxContent anchor={anchor}>
+            <ComboboxList>
+              {(item: Suggestion) => (
+                <ComboboxItem
+                  key={item.value}
+                  value={item.value}
+                  label={item.label}
+                >
+                  <span className="flex min-w-0 flex-col">
+                    {item.name && <span className="truncate">{item.name}</span>}
+                    <span
+                      className={cn(
+                        "truncate",
+                        item.name && "text-muted-foreground"
+                      )}
+                    >
+                      {item.value}
+                    </span>
+                  </span>
+                </ComboboxItem>
+              )}
+            </ComboboxList>
+          </ComboboxContent>
+        )}
       </Combobox>
     </div>
   )

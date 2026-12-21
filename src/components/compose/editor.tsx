@@ -1,5 +1,5 @@
-import { useEffect } from "react"
-import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
+import { useEffect, useReducer } from "react"
+import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import Placeholder from "@tiptap/extension-placeholder"
 import {
@@ -63,37 +63,88 @@ export function useComposeEditor({
   return editor
 }
 
-export function ComposeEditor({ editor, className }: { editor: Editor | null; className?: string }) {
-  return <EditorContent editor={editor} className={cn("min-h-0 flex-1 overflow-y-auto", className)} />
+export function ComposeEditor({
+  editor,
+  className,
+}: {
+  editor: Editor | null
+  className?: string
+}) {
+  return (
+    <EditorContent
+      editor={editor}
+      className={cn("min-h-0 flex-1 overflow-y-auto", className)}
+    />
+  )
 }
 
 export function EditorToolbar({ editor }: { editor: Editor | null }) {
-  const state = useEditorState({
-    editor,
-    selector: ({ editor: e }) =>
-      e
-        ? {
-            bold: e.isActive("bold"),
-            italic: e.isActive("italic"),
-            underline: e.isActive("underline"),
-            strike: e.isActive("strike"),
-            bullet: e.isActive("bulletList"),
-            ordered: e.isActive("orderedList"),
-            quote: e.isActive("blockquote"),
-            link: e.isActive("link"),
-          }
-        : null,
-  })
+  const [, rerender] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    if (!editor) return
+    editor.on("transaction", rerender)
+    return () => {
+      editor.off("transaction", rerender)
+    }
+  }, [editor])
+
+  const state = editor
+    ? {
+        bold: editor.isActive("bold"),
+        italic: editor.isActive("italic"),
+        underline: editor.isActive("underline"),
+        strike: editor.isActive("strike"),
+        bullet: editor.isActive("bulletList"),
+        ordered: editor.isActive("orderedList"),
+        quote: editor.isActive("blockquote"),
+        link: editor.isActive("link"),
+      }
+    : null
   if (!editor || !state) return null
 
   const tools = [
-    { label: "Bold", icon: TextBIcon, active: state.bold, run: () => editor.chain().focus().toggleBold().run() },
-    { label: "Italic", icon: TextItalicIcon, active: state.italic, run: () => editor.chain().focus().toggleItalic().run() },
-    { label: "Underline", icon: TextUnderlineIcon, active: state.underline, run: () => editor.chain().focus().toggleUnderline().run() },
-    { label: "Strikethrough", icon: TextStrikethroughIcon, active: state.strike, run: () => editor.chain().focus().toggleStrike().run() },
-    { label: "Bulleted list", icon: ListBulletsIcon, active: state.bullet, run: () => editor.chain().focus().toggleBulletList().run() },
-    { label: "Numbered list", icon: ListNumbersIcon, active: state.ordered, run: () => editor.chain().focus().toggleOrderedList().run() },
-    { label: "Quote", icon: QuotesIcon, active: state.quote, run: () => editor.chain().focus().toggleBlockquote().run() },
+    {
+      label: "Bold",
+      icon: TextBIcon,
+      active: state.bold,
+      run: () => editor.chain().focus().toggleBold().run(),
+    },
+    {
+      label: "Italic",
+      icon: TextItalicIcon,
+      active: state.italic,
+      run: () => editor.chain().focus().toggleItalic().run(),
+    },
+    {
+      label: "Underline",
+      icon: TextUnderlineIcon,
+      active: state.underline,
+      run: () => editor.chain().focus().toggleUnderline().run(),
+    },
+    {
+      label: "Strikethrough",
+      icon: TextStrikethroughIcon,
+      active: state.strike,
+      run: () => editor.chain().focus().toggleStrike().run(),
+    },
+    {
+      label: "Bulleted list",
+      icon: ListBulletsIcon,
+      active: state.bullet,
+      run: () => editor.chain().focus().toggleBulletList().run(),
+    },
+    {
+      label: "Numbered list",
+      icon: ListNumbersIcon,
+      active: state.ordered,
+      run: () => editor.chain().focus().toggleOrderedList().run(),
+    },
+    {
+      label: "Quote",
+      icon: QuotesIcon,
+      active: state.quote,
+      run: () => editor.chain().focus().toggleBlockquote().run(),
+    },
     {
       label: "Link",
       icon: LinkIcon,
@@ -104,13 +155,22 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
           return
         }
         const url = window.prompt("Link address")
-        if (url) editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run()
+        if (url)
+          editor
+            .chain()
+            .focus()
+            .extendMarkRange("link")
+            .setLink({ href: url })
+            .run()
       },
     },
   ]
 
   return (
-    <Toolbar aria-label="Formatting" className="flex flex-wrap items-center gap-0.5">
+    <Toolbar
+      aria-label="Formatting"
+      className="flex flex-wrap items-center gap-0.5"
+    >
       {tools.map((t) => (
         <ToolbarButton
           key={t.label}

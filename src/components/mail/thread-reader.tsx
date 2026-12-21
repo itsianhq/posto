@@ -269,7 +269,7 @@ function MessageCard({
             <span className="flex items-baseline gap-2">
               <span className="truncate text-sm font-medium">{displayName(m.from)}</span>
               {open && m.from.name && <span className="truncate text-xs text-muted-foreground">&lt;{m.from.address}&gt;</span>}
-              <span className="ml-auto shrink-0 text-xs text-muted-foreground" title={formatFullDate(m.date)}>
+              <span suppressHydrationWarning className="ml-auto shrink-0 text-xs text-muted-foreground" title={formatFullDate(m.date)}>
                 {open ? formatFullDate(m.date) : formatListDate(m.date)}
               </span>
             </span>

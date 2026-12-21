@@ -30,3 +30,9 @@ export async function requireThread(userId: string, threadId: string) {
   const member = await requireMailbox(userId, thread.mailboxId)
   return { thread, member }
 }
+
+export async function requireAdminUser() {
+  const user = await requireUser()
+  if (user.role !== "admin") throw new AccessError("Admin access required.")
+  return user
+}

@@ -20,7 +20,13 @@ function createAuth(secret: string) {
     advanced: {
       database: { generateId: () => crypto.randomUUID() },
     },
-    plugins: [admin({ defaultRole: "member" }), tanstackStartCookies()],
+    plugins: [
+      admin({
+        defaultRole: "member",
+        bannedUserMessage: "Your account has been disabled. Ask an admin to turn it back on.",
+      }),
+      tanstackStartCookies(),
+    ],
   })
 }
 

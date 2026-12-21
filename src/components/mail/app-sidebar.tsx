@@ -1,5 +1,5 @@
 import { Link, useParams, useRouter } from "@tanstack/react-router"
-import { CaretUpDownIcon, PencilSimpleIcon, SignOutIcon } from "@phosphor-icons/react"
+import { CaretUpDownIcon, GearIcon, PencilSimpleIcon, ShieldIcon, SignOutIcon } from "@phosphor-icons/react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -100,6 +100,17 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" className="w-56">
                 <div className="truncate px-2 py-1.5 text-xs text-muted-foreground">{data.user.email}</div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => router.navigate({ to: "/settings" })}>
+                  <GearIcon />
+                  Settings
+                </DropdownMenuItem>
+                {data.user.role === "admin" && (
+                  <DropdownMenuItem onClick={() => router.navigate({ to: "/admin/users" })}>
+                    <ShieldIcon />
+                    Admin
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={async () => {

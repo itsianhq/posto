@@ -62,7 +62,7 @@ function Login() {
           <CardDescription>Use your work email and password.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
+          <form method="post" noValidate onSubmit={form.handleSubmit(onSubmit)}>
             <FieldGroup>
               <Controller
                 name="email"

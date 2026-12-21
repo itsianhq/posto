@@ -38,7 +38,7 @@ export function prefixSubject(prefix: "Re" | "Fwd", subject: string) {
 
 export function signatureHtml(signature: string | null | undefined) {
   if (!signature?.trim()) return ""
-  return `<p></p><p>-- <br>${signature}</p>`
+  return `<p></p><p>-- </p>${signature}`
 }
 
 async function sourceBodyHtml(source: typeof schema.messages.$inferSelect) {

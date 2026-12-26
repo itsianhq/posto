@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Link, useNavigate, useRouter } from "@tanstack/react-router"
+import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router"
 import {
   ArchiveIcon,
   ArrowBendDoubleUpLeftIcon,
@@ -10,11 +10,14 @@ import {
   DownloadSimpleIcon,
   EnvelopeSimpleIcon,
   ImageIcon,
+  NoteIcon,
   PaperclipIcon,
   ShieldWarningIcon,
   StarIcon,
+  TagIcon,
   TrashIcon,
   TrayIcon,
+  UserCirclePlusIcon,
   WarningOctagonIcon,
 } from "@phosphor-icons/react"
 import { cn } from "cn"
@@ -22,26 +25,58 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { toast } from "@/components/ui/toast"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { EmailFrame } from "@/components/mail/email-frame"
+import { AssignMenu } from "@/components/mail/assign-menu"
+import { LabelChip, LabelPicker } from "@/components/mail/labels"
+import { neighborAfterRemoval, useMailbox, useThreadOrder } from "@/components/mail/mail-context"
+import { NoteCard, NoteComposer } from "@/components/mail/notes"
+import { presenceSentence, useReportPresence, useThreadPresence } from "@/components/mail/presence"
 import { Composer } from "@/components/compose/composer"
 import { Spinner } from "@/components/ui/spinner"
+import { useShortcuts } from "@/hooks/use-shortcuts"
 import { createDraft, getDraft, type DraftView } from "@/server/fns/compose"
+import { setThreadLabels } from "@/server/fns/labels"
+import { assignThreads } from "@/server/fns/team"
 import { displayName, formatBytes, formatFullDate, formatListDate, initials } from "@/lib/format"
+import { searchToken } from "@/lib/search-query"
 import { threadAction, type MessageView, type ThreadAction, type View, type getThread } from "@/server/fns/mail"
 
 type ThreadData = Awaited<ReturnType<typeof getThread>>
 
+type TimelineItem =
+  | { kind: "message"; date: number; message: MessageView }
+  | { kind: "note"; date: number; note: ThreadData["notes"][number] }
+
 export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mailboxId: string; view: View }) {
   const router = useRouter()
   const navigate = useNavigate()
-  const { thread, messages } = data
+  const { q } = useSearch({ strict: false })
+  const { user, mailbox } = useMailbox(mailboxId)
+  const order = useThreadOrder()
+  const { thread, messages, notes } = data
+  const shared = thread.shared
   const sent = messages.filter((m) => !m.isDraft)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(sent.slice(-1).map((m) => m.id)))
   const [draft, setDraft] = useState<DraftView | null>(null)
   const [opening, setOpening] = useState(false)
+  const [noting, setNoting] = useState(false)
+  const [labelsOpen, setLabelsOpen] = useState(false)
+  const [assignOpen, setAssignOpen] = useState(false)
   const existingDraftId = data.draftIds[0]
+
+  // How many messages there were when this reply started, to spot ones that arrive meanwhile.
+  const [baseline, setBaseline] = useState<number | null>(null)
+  useEffect(() => {
+    setBaseline((b) => (draft ? (b ?? sent.length) : null))
+  }, [draft])
+  const arrivedWhileWriting = draft && baseline !== null ? sent.slice(baseline) : []
+
+  const people = useThreadPresence(thread.id)
+  const othersReplying = people.filter((p) => p.state === "replying")
+  useReportPresence(thread.id, draft ? "replying" : "viewing")
 
   useEffect(() => {
     if (!existingDraftId || draft) return
@@ -50,7 +85,6 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existingDraftId])
 
   async function startReply(mode: "reply" | "reply_all" | "forward", sourceMessageId: string) {
@@ -68,14 +102,46 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
     }
   }
 
-  const last = sent[sent.length - 1]
+  const last = sent.at(-1)
   const canReplyAll = last ? last.to.length + last.cc.length > 1 : false
 
-  async function act(action: ThreadAction, label: string, leave: boolean) {
+  const toList = () =>
+    navigate({ to: "/mail/$mailboxId/$view", params: { mailboxId, view }, search: { q } })
+
+  /** After the conversation leaves this view, show the next one (or the list). */
+  const advance = () => {
+    const next = neighborAfterRemoval(order.current, thread.id)
+    return next
+      ? navigate({ to: "/mail/$mailboxId/$view/$threadId", params: { mailboxId, view, threadId: next }, search: { q } })
+      : toList()
+  }
+
+  async function act(action: ThreadAction, label: string, leave: "advance" | "list" | false) {
     try {
       await threadAction({ data: { mailboxId, threadIds: [thread.id], action } })
       toast(label)
-      if (leave) await navigate({ to: "/mail/$mailboxId/$view", params: { mailboxId, view } })
+      if (leave === "advance") await advance()
+      else if (leave === "list") await toList()
+      await router.invalidate()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  async function assign(userId: string | null) {
+    try {
+      await assignThreads({ data: { mailboxId, threadIds: [thread.id], assigneeUserId: userId } })
+      const who = mailbox?.members.find((m) => m.id === userId)
+      toast(userId === null ? "Unassigned" : userId === user.id ? "Assigned to you" : `Assigned to ${who?.name ?? "teammate"}`)
+      await router.invalidate()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  async function changeLabels(change: { add: string[]; remove: string[] }) {
+    try {
+      await setThreadLabels({ data: { mailboxId, threadIds: [thread.id], ...change } })
       await router.invalidate()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))
@@ -83,6 +149,35 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
   }
 
   const inTrashOrSpam = thread.folder === "trash" || thread.folder === "spam"
+  const toggleStatus = () =>
+    act(thread.status === "closed" ? "reopen" : "close", thread.status === "closed" ? "Reopened" : "Closed", false)
+
+  useShortcuts({
+    e: () => (thread.folder === "inbox" ? void act("archive", "Archived", "advance") : false),
+    "#": () => (inTrashOrSpam ? false : void act("trash", "Moved to trash", "advance")),
+    "!": () => (thread.folder === "spam" ? false : void act("spam", "Reported as spam", "advance")),
+    s: () => void act(thread.starred ? "unstar" : "star", thread.starred ? "Unstarred" : "Starred", false),
+    U: () => void act("unread", "Marked as unread", "list"),
+    I: () => void act("read", "Marked as read", false),
+    r: () => (last ? void startReply("reply", last.id) : false),
+    a: () => (last ? void startReply(canReplyAll ? "reply_all" : "reply", last.id) : false),
+    f: () => (last ? void startReply("forward", last.id) : false),
+    l: () => setLabelsOpen(true),
+    u: () => void toList(),
+    n: () => (shared ? setNoting(true) : false),
+    A: () => (shared ? void assign(thread.assignee?.id === user.id ? null : user.id) : false),
+    C: () => (shared && thread.status ? void toggleStatus() : false),
+  })
+
+  const timeline: TimelineItem[] = [
+    ...sent.map((m): TimelineItem => ({ kind: "message", date: m.date, message: m })),
+    ...notes.map((n): TimelineItem => ({ kind: "note", date: n.date, note: n })),
+  ].sort((a, b) => a.date - b.date)
+
+  const searchLabel = (name: string) =>
+    navigate({ to: "/mail/$mailboxId/$view", params: { mailboxId, view }, search: { q: searchToken("label", name) } })
+
+  const presence = presenceSentence(people)
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -92,100 +187,196 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
           size="icon-sm"
           aria-label="Back to list"
           className="md:hidden"
-          render={<Link to="/mail/$mailboxId/$view" params={{ mailboxId, view }} />}
+          render={<Link to="/mail/$mailboxId/$view" params={{ mailboxId, view }} search={{ q }} />}
         >
           <ArrowLeftIcon />
         </Button>
         {thread.folder === "inbox" ? (
-          <ToolbarButton label="Archive" icon={ArchiveIcon} onClick={() => act("archive", "Archived", true)} />
+          <ToolbarButton label="Archive" shortcut={["e"]} icon={ArchiveIcon} onClick={() => act("archive", "Archived", "advance")} />
         ) : (
           <ToolbarButton
             label={thread.folder === "spam" ? "Not spam" : "Move to inbox"}
             icon={TrayIcon}
-            onClick={() => act(thread.folder === "spam" ? "not_spam" : "inbox", "Moved to inbox", true)}
+            onClick={() => act(thread.folder === "spam" ? "not_spam" : "inbox", "Moved to inbox", "advance")}
           />
         )}
         {inTrashOrSpam ? (
           <ToolbarButton
             label="Delete forever"
             icon={TrashIcon}
-            onClick={() => act("delete_forever", "Deleted forever", true)}
+            onClick={() => act("delete_forever", "Deleted forever", "advance")}
           />
         ) : (
           <>
-            <ToolbarButton label="Move to trash" icon={TrashIcon} onClick={() => act("trash", "Moved to trash", true)} />
-            <ToolbarButton label="Report spam" icon={WarningOctagonIcon} onClick={() => act("spam", "Reported as spam", true)} />
+            <ToolbarButton label="Move to trash" shortcut={["#"]} icon={TrashIcon} onClick={() => act("trash", "Moved to trash", "advance")} />
+            <ToolbarButton
+              label="Report spam"
+              shortcut={["!"]}
+              icon={WarningOctagonIcon}
+              onClick={() => act("spam", "Reported as spam", "advance")}
+            />
           </>
         )}
         <ToolbarButton
           label="Mark as unread"
+          shortcut={["Shift", "U"]}
           icon={EnvelopeSimpleIcon}
-          onClick={() => act("unread", "Marked as unread", true)}
+          onClick={() => act("unread", "Marked as unread", "list")}
         />
         <ToolbarButton
           label={thread.starred ? "Unstar" : "Star"}
+          shortcut={["s"]}
           icon={StarIcon}
           active={thread.starred}
           onClick={() => act(thread.starred ? "unstar" : "star", thread.starred ? "Unstarred" : "Starred", false)}
         />
-        {thread.status && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            onClick={() =>
-              act(thread.status === "closed" ? "reopen" : "close", thread.status === "closed" ? "Reopened" : "Closed", false)
-            }
-          >
-            <CheckCircleIcon data-icon="inline-start" />
-            {thread.status === "closed" ? "Reopen" : "Close"}
-          </Button>
-        )}
+        <LabelPicker
+          mailboxId={mailboxId}
+          labels={mailbox?.labels ?? []}
+          applied={Object.fromEntries(thread.labels.map((l) => [l.id, 1]))}
+          total={1}
+          onChange={changeLabels}
+          open={labelsOpen}
+          onOpenChange={setLabelsOpen}
+          trigger={<ToolbarButton label="Label" shortcut={["l"]} icon={TagIcon} />}
+        />
+
+        <div className="ml-auto flex items-center gap-1">
+          {people.length > 0 && <PresenceStack people={people} />}
+          {shared && mailbox && (
+            <AssignMenu
+              members={mailbox.members}
+              meId={user.id}
+              assigneeId={thread.assignee?.id ?? null}
+              onAssign={assign}
+              open={assignOpen}
+              onOpenChange={setAssignOpen}
+              trigger={
+                <Button variant="ghost" size="sm" className="max-w-40" aria-label="Assign conversation">
+                  {thread.assignee ? (
+                    <>
+                      <Avatar className="size-5">
+                        <AvatarFallback className="text-[0.5rem]">{initials(thread.assignee.name)}</AvatarFallback>
+                      </Avatar>
+                      <span className="truncate">{thread.assignee.id === user.id ? "You" : thread.assignee.name}</span>
+                    </>
+                  ) : (
+                    <>
+                      <UserCirclePlusIcon data-icon="inline-start" />
+                      Assign
+                    </>
+                  )}
+                </Button>
+              }
+            />
+          )}
+          {thread.status && (
+            <Button variant="outline" size="sm" onClick={toggleStatus}>
+              <CheckCircleIcon data-icon="inline-start" />
+              {thread.status === "closed" ? "Reopen" : "Close"}
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-4xl flex-col gap-3 px-4 py-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg leading-tight font-medium">{thread.subject || "(no subject)"}</h1>
-            {thread.status === "closed" && <Badge variant="outline">Closed</Badge>}
-            {thread.assignee && <Badge variant="secondary">Assigned to {thread.assignee.name}</Badge>}
-            {thread.folder === "spam" && <Badge variant="destructive">Spam</Badge>}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg leading-tight font-medium">{thread.subject || "(no subject)"}</h1>
+              {thread.status === "closed" && <Badge variant="outline">Closed</Badge>}
+              {thread.folder === "spam" && <Badge variant="destructive">Spam</Badge>}
+            </div>
+            {thread.labels.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {thread.labels.map((l) => (
+                  <LabelChip key={l.id} label={l} onClick={() => void searchLabel(l.name)} />
+                ))}
+              </div>
+            )}
           </div>
 
           <ol className="flex flex-col gap-2">
-            {sent.map((m) => (
-              <MessageCard
-                key={m.id}
-                message={m}
-                onReply={(mode) => startReply(mode, m.id)}
-                open={expanded.has(m.id)}
-                onToggle={() =>
-                  setExpanded((s) => {
-                    const next = new Set(s)
-                    if (next.has(m.id)) next.delete(m.id)
-                    else next.add(m.id)
-                    return next
-                  })
-                }
-              />
-            ))}
+            {timeline.map((item) =>
+              item.kind === "note" ? (
+                <NoteCard key={item.note.id} note={item.note} />
+              ) : (
+                <MessageCard
+                  key={item.message.id}
+                  message={item.message}
+                  onReply={(mode) => startReply(mode, item.message.id)}
+                  open={expanded.has(item.message.id)}
+                  onToggle={() =>
+                    setExpanded((s) => {
+                      const next = new Set(s)
+                      if (next.has(item.message.id)) next.delete(item.message.id)
+                      else next.add(item.message.id)
+                      return next
+                    })
+                  }
+                />
+              ),
+            )}
           </ol>
 
+          {othersReplying.length > 0 && (
+            <div role="status" className="flex items-center gap-2 rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-500 opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-amber-500" />
+              </span>
+              {presence}. {draft ? "Check with them before you send." : "You may want to wait before replying."}
+            </div>
+          )}
+
+          {noting && <NoteComposer threadId={thread.id} onDone={() => setNoting(false)} />}
+
           {draft ? (
-            <Composer
-              key={draft.id}
-              draft={draft}
-              variant="inline"
-              onClose={() => {
-                setDraft(null)
-                if (sent.length === 0) void navigate({ to: "/mail/$mailboxId/$view", params: { mailboxId, view } })
-                void router.invalidate()
-              }}
-              onUndone={async (r) => {
-                setDraft(await getDraft({ data: { draftId: r.draftId } }))
-                void router.invalidate()
-              }}
-            />
+            <>
+              {arrivedWhileWriting.length > 0 && (
+                <Alert>
+                  <WarningOctagonIcon />
+                  <AlertTitle>
+                    {arrivedWhileWriting.length === 1
+                      ? `New message from ${displayName(arrivedWhileWriting[0].from)}`
+                      : `${arrivedWhileWriting.length} new messages`}{" "}
+                    since you started writing
+                  </AlertTitle>
+                  <AlertDescription className="flex flex-wrap items-center gap-x-2">
+                    Read it before you send so you don't repeat or contradict it.
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0"
+                      onClick={() => {
+                        const id = arrivedWhileWriting[0].id
+                        setExpanded((s) => new Set([...s, ...arrivedWhileWriting.map((m) => m.id)]))
+                        setBaseline(sent.length)
+                        requestAnimationFrame(() =>
+                          document.getElementById(`message-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                        )
+                      }}
+                    >
+                      Show {arrivedWhileWriting.length === 1 ? "it" : "them"}
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              )}
+              <Composer
+                key={draft.id}
+                draft={draft}
+                variant="inline"
+                onClose={() => {
+                  setDraft(null)
+                  if (sent.length === 0) void toList()
+                  void router.invalidate()
+                }}
+                onUndone={async (r) => {
+                  setDraft(await getDraft({ data: { draftId: r.draftId } }))
+                  void router.invalidate()
+                }}
+              />
+            </>
           ) : (
             last && (
               <div className="flex flex-wrap gap-2">
@@ -203,6 +394,12 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
                   <ArrowBendUpRightIcon data-icon="inline-start" />
                   Forward
                 </Button>
+                {shared && !noting && (
+                  <Button variant="ghost" onClick={() => setNoting(true)}>
+                    <NoteIcon data-icon="inline-start" />
+                    Add note
+                  </Button>
+                )}
               </div>
             )
           )}
@@ -212,23 +409,64 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
   )
 }
 
+function PresenceStack({ people }: { people: ReturnType<typeof useThreadPresence> }) {
+  const sentence = presenceSentence(people)
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<span className="mr-1 flex items-center -space-x-1.5" aria-label={sentence ?? undefined} tabIndex={0} />}
+      >
+        {people.slice(0, 3).map((p) => (
+          <Avatar
+            key={p.userId}
+            className={cn(
+              "size-6 ring-2 ring-background",
+              p.state === "replying" && "ring-amber-500",
+            )}
+          >
+            <AvatarFallback className="text-[0.5625rem]">{initials(p.name)}</AvatarFallback>
+          </Avatar>
+        ))}
+        {people.length > 3 && <span className="pl-2 text-xs text-muted-foreground">+{people.length - 3}</span>}
+      </TooltipTrigger>
+      <TooltipContent>{sentence}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+export function ShortcutHint({ keys }: { keys: string[] }) {
+  return (
+    <KbdGroup>
+      {keys.map((k) => (
+        <Kbd key={k}>{k}</Kbd>
+      ))}
+    </KbdGroup>
+  )
+}
+
 function ToolbarButton({
   label,
   icon: Icon,
   onClick,
   active,
+  shortcut,
+  ...rest
 }: {
   label: string
   icon: typeof ArchiveIcon
-  onClick: () => void
+  onClick?: () => void
   active?: boolean
-}) {
+  shortcut?: string[]
+} & Omit<React.ComponentProps<typeof Button>, "onClick">) {
   return (
     <Tooltip>
-      <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} />}>
+      <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} {...rest} />}>
         <Icon weight={active ? "fill" : "regular"} className={cn(active && "text-amber-500")} />
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent className="flex items-center gap-2">
+        {label}
+        {shortcut && <ShortcutHint keys={shortcut} />}
+      </TooltipContent>
     </Tooltip>
   )
 }
@@ -254,7 +492,7 @@ function MessageCard({
   const suspicious = m.direction === "in" && m.auth.dmarc === "fail"
 
   return (
-    <li className="rounded-lg border bg-card">
+    <li id={`message-${m.id}`} className="scroll-mt-4 rounded-lg border bg-card">
       <div className="flex items-start gap-1 pr-2">
         <button
           type="button"

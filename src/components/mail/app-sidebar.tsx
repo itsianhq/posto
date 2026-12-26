@@ -1,5 +1,15 @@
-import { Link, useParams, useRouter } from "@tanstack/react-router"
-import { CaretUpDownIcon, GearIcon, PencilSimpleIcon, ShieldIcon, SignOutIcon } from "@phosphor-icons/react"
+import { useState } from "react"
+import { Link, useParams, useRouter, useSearch } from "@tanstack/react-router"
+import {
+  CaretUpDownIcon,
+  DotsThreeIcon,
+  GearIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  ShieldIcon,
+  SignOutIcon,
+  TrashIcon,
+} from "@phosphor-icons/react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -14,26 +24,37 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupAction,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
+import { DeleteLabelDialog, LabelDialog, LabelDot } from "@/components/mail/labels"
 import { MailboxSwitcher } from "@/components/mail/mailbox-switcher"
 import { VIEW_META, VIEW_ORDER } from "@/components/mail/views"
 import { authClient } from "@/lib/auth-client"
 import { initials } from "@/lib/format"
+import type { LabelInfo } from "@/lib/labels"
 import type { View } from "@/lib/mail-views"
+import { searchToken, soleLabel } from "@/lib/search-query"
 import type { getSidebar } from "@/server/fns/mail"
 
 type SidebarData = Awaited<ReturnType<typeof getSidebar>>
 
 export function AppSidebar({ teamName, data }: { teamName: string; data: SidebarData }) {
   const params = useParams({ strict: false }) as { mailboxId?: string; view?: View }
+  const { q } = useSearch({ strict: false })
   const router = useRouter()
-  const current = data.mailboxes.find((m) => m.id === params.mailboxId) ?? data.mailboxes[0]
+  const current = data.mailboxes.find((m) => m.id === params.mailboxId) ?? data.mailboxes.at(0)
+  const activeLabel = soleLabel(q)?.toLowerCase()
+  const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<LabelInfo | null>(null)
+  const [deleting, setDeleting] = useState<LabelInfo | null>(null)
 
   return (
     <Sidebar>
@@ -64,11 +85,12 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
               <SidebarMenu>
                 {VIEW_ORDER.filter((v) => !VIEW_META[v].sharedOnly || current.type === "shared").map((v) => {
                   const meta = VIEW_META[v]
-                  const count = v === "inbox" ? current.unread : v === "drafts" ? current.drafts : 0
+                  const count =
+                    v === "inbox" ? current.unread : v === "drafts" ? current.drafts : v === "assigned" ? current.assigned : 0
                   return (
                     <SidebarMenuItem key={v}>
                       <SidebarMenuButton
-                        isActive={params.view === v}
+                        isActive={params.view === v && !q}
                         render={<Link to="/mail/$mailboxId/$view" params={{ mailboxId: current.id, view: v }} />}
                       >
                         <meta.icon />
@@ -82,7 +104,82 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
             </SidebarGroupContent>
           </SidebarGroup>
         )}
+        {current && (
+          <SidebarGroup>
+            <SidebarGroupLabel>Labels</SidebarGroupLabel>
+            <SidebarGroupAction title="New label" onClick={() => setCreating(true)}>
+              <PlusIcon />
+              <span className="sr-only">New label</span>
+            </SidebarGroupAction>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {current.labels.map((l) => (
+                  <SidebarMenuItem key={l.id}>
+                    <SidebarMenuButton
+                      isActive={activeLabel === l.name.toLowerCase()}
+                      render={
+                        <Link
+                          to="/mail/$mailboxId/$view"
+                          params={{ mailboxId: current.id, view: params.view ?? "inbox" }}
+                          search={{ q: searchToken("label", l.name) }}
+                        />
+                      }
+                    >
+                      <LabelDot color={l.color} className="mx-0.75" />
+                      <span>{l.name}</span>
+                    </SidebarMenuButton>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger render={<SidebarMenuAction showOnHover aria-label={`Options for ${l.name}`} />}>
+                        <DotsThreeIcon />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent side="right" align="start" className="w-40">
+                        <DropdownMenuItem onClick={() => setEditing(l)}>
+                          <PencilSimpleIcon />
+                          Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem variant="destructive" onClick={() => setDeleting(l)}>
+                          <TrashIcon />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </SidebarMenuItem>
+                ))}
+                {current.labels.length === 0 && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton className="text-muted-foreground" onClick={() => setCreating(true)}>
+                      <PlusIcon />
+                      <span>Create a label</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
+      {current && (
+        <>
+          <LabelDialog open={creating} onOpenChange={setCreating} mailboxId={current.id} />
+          <LabelDialog
+            open={Boolean(editing)}
+            onOpenChange={(o) => !o && setEditing(null)}
+            mailboxId={current.id}
+            label={editing}
+            onSaved={(saved) => {
+              // Keep an open label search pointing at the renamed label.
+              if (editing && activeLabel === editing.name.toLowerCase() && saved.name !== editing.name) {
+                void router.navigate({
+                  to: "/mail/$mailboxId/$view",
+                  params: { mailboxId: current.id, view: params.view ?? "inbox" },
+                  search: { q: searchToken("label", saved.name) },
+                })
+              }
+            }}
+          />
+          <DeleteLabelDialog label={deleting} onOpenChange={(o) => !o && setDeleting(null)} />
+        </>
+      )}
 
       <SidebarFooter>
         <SidebarMenu>

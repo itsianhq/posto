@@ -3,6 +3,8 @@ import { z } from "zod"
 import { cn } from "cn"
 import { ThreadList } from "@/components/mail/thread-list"
 import { FloatingComposer } from "@/components/compose/floating-composer"
+import { ThreadOrderProvider, useMailbox } from "@/components/mail/mail-context"
+import { PresenceProvider } from "@/components/mail/presence"
 import { listThreads } from "@/server/fns/mail"
 import { VIEWS, type View } from "@/lib/mail-views"
 
@@ -32,21 +34,26 @@ function MailboxView() {
   const { q, compose } = Route.useSearch()
   const matchRoute = useMatchRoute()
   const threadOpen = Boolean(matchRoute({ to: "/mail/$mailboxId/$view/$threadId", fuzzy: true }))
+  const { user, mailbox } = useMailbox(mailboxId)
 
   return (
-    <div className="flex h-full min-h-0">
-      <div
-        className={cn(
-          "flex min-h-0 w-full flex-col border-r md:w-[22rem] md:shrink-0 lg:w-[26rem]",
-          threadOpen && "hidden md:flex",
-        )}
-      >
-        <ThreadList key={`${mailboxId}:${view}:${q ?? ""}`} mailboxId={mailboxId} view={view} q={q} initial={page} />
-      </div>
-      <div className={cn("min-h-0 min-w-0 flex-1", !threadOpen && "hidden md:block")}>
-        <Outlet />
-      </div>
-      {compose && <FloatingComposer compose={compose} mailboxId={mailboxId} view={view} />}
-    </div>
+    <PresenceProvider mailboxId={mailboxId} userId={user.id} enabled={mailbox?.type === "shared"}>
+      <ThreadOrderProvider>
+        <div className="flex h-full min-h-0">
+          <div
+            className={cn(
+              "flex min-h-0 w-full flex-col border-r md:w-[22rem] md:shrink-0 lg:w-[26rem]",
+              threadOpen && "hidden md:flex",
+            )}
+          >
+            <ThreadList key={`${mailboxId}:${view}:${q ?? ""}`} mailboxId={mailboxId} view={view} q={q} initial={page} />
+          </div>
+          <div className={cn("min-h-0 min-w-0 flex-1", !threadOpen && "hidden md:block")}>
+            <Outlet />
+          </div>
+          {compose && <FloatingComposer compose={compose} mailboxId={mailboxId} view={view} />}
+        </div>
+      </ThreadOrderProvider>
+    </PresenceProvider>
   )
 }

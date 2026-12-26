@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { readAuthResults } from "@/server/mail/auth-results"
 import { routingLocalPart, splitAddress, flattenAddresses } from "@/server/mail/address"
 import { makeSnippet, normalizeSubject, parseReferences } from "@/server/mail/text"
-import { toFtsQuery } from "@/server/mail/search"
+import { buildFtsQuery, toFtsQuery } from "@/server/mail/search"
 
 const header = (value: string) => ({ key: "authentication-results", originalKey: "Authentication-Results", value })
 
@@ -69,5 +69,17 @@ describe("text helpers", () => {
   it("builds safe FTS queries", () => {
     expect(toFtsQuery('invoice "OR" NEAR(x')).toBe('"invoice"* "or"* "near"* "x"*')
     expect(toFtsQuery("  ")).toBeNull()
+  })
+})
+
+describe("buildFtsQuery", () => {
+  it("combines text and column filters with AND", () => {
+    expect(buildFtsQuery({ text: ["invoice", "march"], from: ["bob@x.com"], to: [], subject: ["q1"] })).toBe(
+      '("invoice"* "march"*) AND sender : ("bob@x.com"*) AND subject : ("q1"*)',
+    )
+  })
+
+  it("returns null when nothing is searchable", () => {
+    expect(buildFtsQuery({ text: ["!!"], from: ["@@"], to: [], subject: [] })).toBeNull()
   })
 })

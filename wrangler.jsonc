@@ -46,9 +46,15 @@
   "send_email": [{ "name": "EMAIL" }],
 
   "durable_objects": {
-    "bindings": [{ "name": "USER_HUB", "class_name": "UserHub" }]
+    "bindings": [
+      { "name": "USER_HUB", "class_name": "UserHub" },
+      { "name": "MAILBOX_PRESENCE", "class_name": "MailboxPresence" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserHub"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["UserHub"] },
+    { "tag": "v2", "new_sqlite_classes": ["MailboxPresence"] }
+  ],
 
   "triggers": { "crons": ["0 3 * * *"] }
 }

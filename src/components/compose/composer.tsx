@@ -177,6 +177,7 @@ export function Composer({ draft, variant, sendable, onClose, onUndone }: Compos
 
   return (
     <div
+      data-shortcuts="off"
       className={cn(
         "relative flex min-h-0 flex-col bg-card",
         variant === "inline" ? "rounded-lg border" : "h-full",

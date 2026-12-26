@@ -6,10 +6,12 @@ import { getDb, schema } from "@/server/db/client"
 import { requireMailbox, requireThread, requireUser } from "@/server/mail/access"
 import type { EmailAddress } from "@/server/mail/address"
 import { sanitizeEmailHtml } from "@/server/mail/render"
-import { toFtsQuery } from "@/server/mail/search"
+import { searchConditions, viewCondition } from "@/server/mail/thread-filters"
 import { deleteThreadsForever } from "@/server/mail/delete"
 import { notifyMailbox } from "@/server/realtime/notify"
 import { FOLDERS, VIEWS, type View } from "@/lib/mail-views"
+import type { LabelInfo } from "@/lib/labels"
+import { isEmptySearch, parseSearch } from "@/lib/search-query"
 
 export type { View }
 
@@ -26,6 +28,7 @@ export const getSidebar = createServerFn({ method: "GET" }).handler(async () => 
     canSend: number
     unread: number
     drafts: number
+    assigned: number
   }>(sql`
     SELECT m.id, m.local_part AS localPart, d.name AS domain, m.display_name AS displayName,
            m.type, mm.role, mm.can_send AS canSend,
@@ -34,13 +37,30 @@ export const getSidebar = createServerFn({ method: "GET" }).handler(async () => 
              WHERE t.mailbox_id = m.id AND t.folder = 'inbox'
                AND (r.read_at IS NULL OR r.read_at < t.last_message_at)) AS unread,
            (SELECT count(*) FROM messages x WHERE x.mailbox_id = m.id AND x.is_draft = 1
-               AND x.created_by = ${user.id}) AS drafts
+               AND x.created_by = ${user.id}) AS drafts,
+           (SELECT count(*) FROM threads a WHERE a.mailbox_id = m.id AND a.assignee_user_id = ${user.id}
+               AND a.folder NOT IN ('trash', 'spam') AND coalesce(a.status, 'open') = 'open') AS assigned
       FROM mailbox_members mm
       JOIN mailboxes m ON m.id = mm.mailbox_id
       JOIN domains d ON d.id = m.domain_id
      WHERE mm.user_id = ${user.id}
      ORDER BY m.type = 'shared', d.name, m.local_part
   `)
+  const [memberRows, labelRows] = await Promise.all([
+    db.all<{ mailboxId: string; id: string; name: string; email: string }>(sql`
+      SELECT mm.mailbox_id AS mailboxId, u.id, u.name, u.email
+        FROM mailbox_members mm JOIN user u ON u.id = mm.user_id
+       WHERE mm.mailbox_id IN (SELECT mailbox_id FROM mailbox_members WHERE user_id = ${user.id})
+         AND coalesce(u.banned, 0) = 0
+       ORDER BY u.name COLLATE NOCASE
+    `),
+    db.all<{ mailboxId: string; id: string; name: string; color: string }>(sql`
+      SELECT l.mailbox_id AS mailboxId, l.id, l.name, l.color FROM labels l
+       WHERE l.mailbox_id IN (SELECT mailbox_id FROM mailbox_members WHERE user_id = ${user.id})
+       ORDER BY l.name COLLATE NOCASE
+    `),
+  ])
+
   return {
     user: { id: user.id, name: user.name, email: user.email, role: user.role ?? "member" },
     mailboxes: rows.map((r) => ({
@@ -52,6 +72,13 @@ export const getSidebar = createServerFn({ method: "GET" }).handler(async () => 
       canSend: Boolean(r.canSend),
       unread: r.unread,
       drafts: r.drafts,
+      assigned: r.assigned,
+      members: memberRows
+        .filter((u) => u.mailboxId === r.id)
+        .map((u) => ({ id: u.id, name: u.name, email: u.email })),
+      labels: labelRows
+        .filter((l) => l.mailboxId === r.id)
+        .map((l): LabelInfo => ({ id: l.id, name: l.name, color: l.color })),
     })),
   }
 })
@@ -75,8 +102,10 @@ export type ThreadSummary = {
   hasAttachments: boolean
   folder: string
   status: "open" | "closed" | null
+  assigneeId: string | null
   assigneeName: string | null
   hasDraft: boolean
+  labels: LabelInfo[]
 }
 
 const PAGE = 50
@@ -89,20 +118,14 @@ export const listThreads = createServerFn({ method: "GET" })
     const db = getDb()
 
     const where = [sql`t.mailbox_id = ${data.mailboxId}`]
-    if (data.view === "starred") where.push(sql`t.starred = 1 AND t.folder NOT IN ('trash', 'spam')`)
-    else if (data.view === "assigned")
-      where.push(sql`t.assignee_user_id = ${user.id} AND t.folder NOT IN ('trash', 'spam')`)
-    else if (data.view === "drafts")
-      where.push(sql`EXISTS (SELECT 1 FROM messages d WHERE d.thread_id = t.id AND d.is_draft = 1 AND d.created_by = ${user.id})`)
-    else if (data.view === "sent")
-      where.push(sql`EXISTS (SELECT 1 FROM messages s WHERE s.thread_id = t.id AND s.direction = 'out' AND s.is_draft = 0) AND t.folder NOT IN ('trash', 'spam')`)
-    else where.push(sql`t.folder = ${data.view} AND t.message_count > 0`)
-
-    const fts = data.q ? toFtsQuery(data.q) : null
-    if (data.q && !fts) return { threads: [] as ThreadSummary[], nextBefore: null }
-    if (fts) {
-      where.push(sql`t.id IN (SELECT m.thread_id FROM messages_fts f JOIN messages m ON m.id = f.message_id
-                               WHERE f.mailbox_id = ${data.mailboxId} AND messages_fts MATCH ${fts})`)
+    // A search spans the whole mailbox (except trash and spam unless `in:` says so).
+    const parsed = data.q ? parseSearch(data.q) : null
+    if (parsed && !isEmptySearch(parsed)) {
+      const conditions = searchConditions(parsed, { mailboxId: data.mailboxId, userId: user.id })
+      if (!conditions) return { threads: [] as ThreadSummary[], nextBefore: null }
+      where.push(...conditions)
+    } else {
+      where.push(viewCondition(data.view, user.id))
     }
     if (data.before) where.push(sql`t.last_message_at < ${data.before}`)
 
@@ -116,19 +139,24 @@ export const listThreads = createServerFn({ method: "GET" })
       hasAttachments: number
       folder: string
       status: "open" | "closed" | null
+      assigneeId: string | null
       assigneeName: string | null
       readAt: number | null
       senders: string | null
       hasDraft: number
+      labels: string | null
     }>(sql`
       SELECT t.id, t.subject, t.snippet, t.message_count AS messageCount, t.last_message_at AS lastMessageAt,
              t.starred, t.has_attachments AS hasAttachments, t.folder, t.status,
-             u.name AS assigneeName, r.read_at AS readAt,
+             t.assignee_user_id AS assigneeId, u.name AS assigneeName, r.read_at AS readAt,
              (SELECT json_group_array(s) FROM (
                 SELECT COALESCE(NULLIF(json_extract(m.from_json, '$.name'), ''), json_extract(m.from_json, '$.address')) AS s
                   FROM messages m WHERE m.thread_id = t.id AND m.is_draft = 0
                  GROUP BY s ORDER BY max(m.created_at) LIMIT 3)) AS senders,
-             EXISTS (SELECT 1 FROM messages d WHERE d.thread_id = t.id AND d.is_draft = 1 AND d.created_by = ${user.id}) AS hasDraft
+             EXISTS (SELECT 1 FROM messages d WHERE d.thread_id = t.id AND d.is_draft = 1 AND d.created_by = ${user.id}) AS hasDraft,
+             (SELECT json_group_array(json_object('id', l.id, 'name', l.name, 'color', l.color))
+                FROM (SELECT l.* FROM thread_labels tl JOIN labels l ON l.id = tl.label_id
+                       WHERE tl.thread_id = t.id ORDER BY l.name COLLATE NOCASE) l) AS labels
         FROM threads t
         LEFT JOIN thread_reads r ON r.thread_id = t.id AND r.user_id = ${user.id}
         LEFT JOIN user u ON u.id = t.assignee_user_id
@@ -149,8 +177,10 @@ export const listThreads = createServerFn({ method: "GET" })
       hasAttachments: Boolean(r.hasAttachments),
       folder: r.folder,
       status: r.status,
+      assigneeId: r.assigneeId,
       assigneeName: r.assigneeName,
       hasDraft: Boolean(r.hasDraft),
+      labels: JSON.parse(r.labels ?? "[]") as LabelInfo[],
     }))
     return {
       threads,
@@ -177,6 +207,14 @@ export type MessageView = {
   deliveryStatus: string | null
   deliveryDetail: string | null
   rfcMessageId: string | null
+}
+
+export type NoteView = {
+  id: string
+  body: string
+  date: number
+  author: { id: string; name: string } | null
+  mine: boolean
 }
 
 export const getThread = createServerFn({ method: "GET" })
@@ -247,9 +285,30 @@ export const getThread = createServerFn({ method: "GET" })
         set: { readAt: new Date() },
       })
 
-    const assignee = thread.assigneeUserId
-      ? await db.query.user.findFirst({ where: eq(schema.user.id, thread.assigneeUserId) })
-      : null
+    const [assignee, mailbox, noteRows, labelRows] = await Promise.all([
+      thread.assigneeUserId
+        ? db.query.user.findFirst({ where: eq(schema.user.id, thread.assigneeUserId) })
+        : Promise.resolve(undefined),
+      db.query.mailboxes.findFirst({ where: eq(schema.mailboxes.id, thread.mailboxId), columns: { type: true } }),
+      db.all<{ id: string; body: string; createdAt: number; userId: string | null; userName: string | null }>(sql`
+        SELECT n.id, n.body, n.created_at AS createdAt, n.user_id AS userId, u.name AS userName
+          FROM notes n LEFT JOIN user u ON u.id = n.user_id
+         WHERE n.thread_id = ${thread.id}
+         ORDER BY n.created_at
+      `),
+      db.all<LabelInfo>(sql`
+        SELECT l.id, l.name, l.color FROM thread_labels tl JOIN labels l ON l.id = tl.label_id
+         WHERE tl.thread_id = ${thread.id} ORDER BY l.name COLLATE NOCASE
+      `),
+    ])
+
+    const notes: NoteView[] = noteRows.map((n) => ({
+      id: n.id,
+      body: n.body,
+      date: n.createdAt,
+      author: n.userId ? { id: n.userId, name: n.userName ?? "Former teammate" } : null,
+      mine: n.userId === user.id,
+    }))
 
     return {
       thread: {
@@ -260,8 +319,11 @@ export const getThread = createServerFn({ method: "GET" })
         starred: thread.starred,
         status: thread.status,
         assignee: assignee ? { id: assignee.id, name: assignee.name } : null,
+        shared: mailbox?.type === "shared",
+        labels: labelRows,
       },
       messages: views,
+      notes,
       draftIds: myDraftIds,
     }
   })

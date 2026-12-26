@@ -1,21 +1,39 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams, useRouter } from "@tanstack/react-router"
 import {
   ArchiveIcon,
   EnvelopeSimpleIcon,
   EnvelopeSimpleOpenIcon,
+  EyeIcon,
+  FunnelSimpleIcon,
   MagnifyingGlassIcon,
   PaperclipIcon,
+  PencilSimpleLineIcon,
   StarIcon,
+  TagIcon,
   TrashIcon,
   TrayIcon,
+  UserCirclePlusIcon,
   XIcon,
 } from "@phosphor-icons/react"
 import { cn } from "cn"
 import { Controller, useForm } from "react-hook-form"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -23,11 +41,32 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { AssignMenu } from "@/components/mail/assign-menu"
+import { LabelChip, LabelDot, LabelPicker } from "@/components/mail/labels"
+import { useMailbox, useOpenHelp, useThreadOrder } from "@/components/mail/mail-context"
+import { presenceSentence, usePresenceByThread } from "@/components/mail/presence"
 import { VIEW_META } from "@/components/mail/views"
-import { formatListDate } from "@/lib/format"
+import { useShortcuts } from "@/hooks/use-shortcuts"
+import { formatListDate, initials } from "@/lib/format"
+import { addSearchToken, searchToken, soleLabel } from "@/lib/search-query"
+import type { PresenceEntry } from "@/server/realtime/mailbox-presence"
+import { setThreadLabels } from "@/server/fns/labels"
 import { listThreads, threadAction, type ThreadAction, type ThreadSummary, type View } from "@/server/fns/mail"
+import { assignThreads } from "@/server/fns/team"
 
 type Page = Awaited<ReturnType<typeof listThreads>>
+
+const QUICK_FILTERS: Array<{ token: string; label: string; sharedOnly?: boolean }> = [
+  { token: "is:unread", label: "Unread" },
+  { token: "is:starred", label: "Starred" },
+  { token: "has:attachment", label: "Has attachment" },
+  { token: "assignee:me", label: "Assigned to me", sharedOnly: true },
+  { token: "is:unassigned", label: "Unassigned", sharedOnly: true },
+  { token: "is:open", label: "Open", sharedOnly: true },
+  { token: "is:closed", label: "Closed", sharedOnly: true },
+  { token: "has:note", label: "Has internal notes", sharedOnly: true },
+  { token: "in:anywhere", label: "Include trash and spam" },
+]
 
 export function ThreadList({
   mailboxId,
@@ -43,11 +82,19 @@ export function ThreadList({
   const router = useRouter()
   const navigate = useNavigate()
   const params = useParams({ strict: false }) as { threadId?: string }
+  const { user, mailbox } = useMailbox(mailboxId)
+  const shared = mailbox?.type === "shared"
+  const presence = usePresenceByThread()
+  const order = useThreadOrder()
+  const openHelp = useOpenHelp()
   const [older, setOlder] = useState<ThreadSummary[]>([])
   const [nextBefore, setNextBefore] = useState(initial.nextBefore)
   const [loadingMore, setLoadingMore] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [cursor, setCursor] = useState<string | null>(null)
+  const [labelsOpen, setLabelsOpen] = useState(false)
   const searchForm = useForm({ defaultValues: { search: q ?? "" } })
+  const searchInput = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     if (older.length === 0) setNextBefore(initial.nextBefore)
@@ -55,8 +102,19 @@ export function ThreadList({
 
   const seen = new Set(initial.threads.map((t) => t.id))
   const threads = [...initial.threads, ...older.filter((t) => !seen.has(t.id))]
+  order.current = threads.map((t) => t.id)
   const allChecked = threads.length > 0 && threads.every((t) => selected.has(t.id))
   const someChecked = selected.size > 0 && !allChecked
+  const selectedThreads = threads.filter((t) => selected.has(t.id))
+
+  // Drop selections that left the list (archived elsewhere, for example).
+  useEffect(() => {
+    setSelected((s) => {
+      const ids = new Set(threads.map((t) => t.id))
+      const next = new Set([...s].filter((id) => ids.has(id)))
+      return next.size === s.size ? s : next
+    })
+  }, [initial])
 
   async function loadMore() {
     if (!nextBefore) return
@@ -84,14 +142,115 @@ export function ThreadList({
     }
   }
 
-  const title = q ? `Search` : VIEW_META[view].label
+  async function bulkLabels(change: { add: string[]; remove: string[] }) {
+    const ids = [...selected]
+    if (ids.length === 0) return
+    try {
+      await setThreadLabels({ data: { mailboxId, threadIds: ids, ...change } })
+      setOlder([])
+      await router.invalidate()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  async function bulkAssign(userId: string | null) {
+    const ids = [...selected]
+    if (ids.length === 0) return
+    try {
+      await assignThreads({ data: { mailboxId, threadIds: ids, assigneeUserId: userId } })
+      setOlder([])
+      await router.invalidate()
+      const who = userId === user.id ? "you" : mailbox?.members.find((m) => m.id === userId)?.name
+      toast(userId ? `Assigned ${ids.length} to ${who ?? "teammate"}` : `Unassigned ${ids.length}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  function runSearch(query: string) {
+    searchForm.setValue("search", query)
+    void navigate({
+      to: "/mail/$mailboxId/$view",
+      params: { mailboxId, view },
+      search: { q: query.trim() || undefined },
+    })
+  }
+
+  const open = (id: string) =>
+    navigate({ to: "/mail/$mailboxId/$view/$threadId", params: { mailboxId, view, threadId: id }, search: { q } })
+
+  const focusRow = (id: string) => document.getElementById(`thread-row-${id}`)?.scrollIntoView({ block: "nearest" })
+
+  /** Moves through the list: opens the next conversation if one is open, else moves the cursor. */
+  function step(delta: 1 | -1) {
+    if (threads.length === 0) return
+    const from = params.threadId ?? cursor
+    const i = from ? threads.findIndex((t) => t.id === from) : -1
+    const next = threads[i < 0 ? 0 : Math.min(threads.length - 1, Math.max(0, i + delta))]
+    focusRow(next.id)
+    if (params.threadId) void open(next.id)
+    else setCursor(next.id)
+  }
+
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const next = new Set(s)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+
+  useShortcuts({
+    j: () => step(1),
+    k: () => step(-1),
+    o: () => (cursor && !params.threadId ? void open(cursor) : false),
+    Enter: () => (cursor && !params.threadId ? void open(cursor) : false),
+    x: () => {
+      const id = params.threadId ?? cursor ?? threads[0]?.id
+      if (!id) return false
+      toggle(id)
+      if (!params.threadId) setCursor(id)
+    },
+    "* a": () => setSelected(new Set(threads.map((t) => t.id))),
+    "* n": () => setSelected(new Set()),
+    "/": () => {
+      searchInput.current?.focus()
+      searchInput.current?.select()
+    },
+  })
+
+  // When conversations are selected, action keys apply to them rather than the open one.
+  const hasSelection = selected.size > 0
+  useShortcuts(
+    {
+      e: () => (view === "inbox" ? void bulk("archive", "archived") : false),
+      "#": () => (view === "trash" || view === "spam" ? false : void bulk("trash", "moved to trash")),
+      "!": () => (view === "spam" ? false : void bulk("spam", "reported as spam")),
+      U: () => void bulk("unread", "marked unread"),
+      I: () => void bulk("read", "marked read"),
+      s: () => void bulk(selectedThreads.every((t) => t.starred) ? "unstar" : "star", "updated"),
+      l: () => setLabelsOpen(true),
+      Escape: () => setSelected(new Set()),
+    },
+    { enabled: hasSelection, priority: 1 },
+  )
+
+  const labelName = soleLabel(q)
+  const label = labelName ? mailbox?.labels.find((l) => l.name.toLowerCase() === labelName.toLowerCase()) : null
+  const title = labelName ? (label?.name ?? labelName) : q ? "Search" : VIEW_META[view].label
+
+  const appliedCounts: Record<string, number> = {}
+  for (const t of selectedThreads) for (const l of t.labels) appliedCounts[l.id] = (appliedCounts[l.id] ?? 0) + 1
+  const selectedAssignees = new Set(selectedThreads.map((t) => t.assigneeId))
+  const commonAssignee = selectedAssignees.size === 1 ? [...selectedAssignees][0] : undefined
 
   return (
     <>
       <div className="flex flex-col gap-2 border-b px-3 py-2">
         <div className="flex h-8 items-center gap-2">
           <SidebarTrigger className="md:hidden" />
-          {selected.size > 0 ? (
+          {hasSelection ? (
             <>
               <Checkbox
                 aria-label="Select all"
@@ -116,23 +275,39 @@ export function ThreadList({
                 )}
                 <IconAction label="Mark as read" onClick={() => bulk("read", "marked read")} icon={EnvelopeSimpleOpenIcon} />
                 <IconAction label="Mark as unread" onClick={() => bulk("unread", "marked unread")} icon={EnvelopeSimpleIcon} />
+                <LabelPicker
+                  mailboxId={mailboxId}
+                  labels={mailbox?.labels ?? []}
+                  applied={appliedCounts}
+                  total={selectedThreads.length}
+                  onChange={bulkLabels}
+                  open={labelsOpen}
+                  onOpenChange={setLabelsOpen}
+                  trigger={<IconAction label="Label" icon={TagIcon} />}
+                />
+                {shared && (
+                  <AssignMenu
+                    members={mailbox.members}
+                    meId={user.id}
+                    assigneeId={commonAssignee}
+                    onAssign={bulkAssign}
+                    trigger={<IconAction label="Assign" icon={UserCirclePlusIcon} />}
+                  />
+                )}
                 <IconAction label="Clear selection" onClick={() => setSelected(new Set())} icon={XIcon} />
               </div>
             </>
           ) : (
-            <h1 className="text-sm font-medium">{title}</h1>
+            <h1 className="flex min-w-0 items-center gap-2 text-sm font-medium">
+              {label && <LabelDot color={label.color} />}
+              <span className="truncate">{title}</span>
+            </h1>
           )}
         </div>
         <form
           role="search"
           className="relative"
-          onSubmit={searchForm.handleSubmit(({ search }) =>
-            navigate({
-              to: "/mail/$mailboxId/$view",
-              params: { mailboxId, view },
-              search: { q: search.trim() || undefined },
-            }),
-          )}
+          onSubmit={searchForm.handleSubmit(({ search }) => runSearch(search))}
         >
           <Controller
             name="search"
@@ -142,11 +317,73 @@ export function ThreadList({
                 <FieldLabel htmlFor="mail-search" className="sr-only">
                   Search mail
                 </FieldLabel>
-                <Input {...field} id="mail-search" placeholder="Search mail" className="pl-7" />
+                <Input
+                  {...field}
+                  ref={(el) => {
+                    field.ref(el)
+                    searchInput.current = el
+                  }}
+                  id="mail-search"
+                  placeholder="Search mail"
+                  className="pr-14 pl-7"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.currentTarget.blur()
+                      if (q) runSearch("")
+                    }
+                  }}
+                />
               </Field>
             )}
           />
           <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
+            {q && (
+              <Button type="button" variant="ghost" size="icon-xs" aria-label="Clear search" onClick={() => runSearch("")}>
+                <XIcon />
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon-xs" aria-label="Search filters" />}>
+                <FunnelSimpleIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Filter</DropdownMenuLabel>
+                  {QUICK_FILTERS.filter((f) => !f.sharedOnly || shared).map((f) => (
+                    <DropdownMenuItem
+                      key={f.token}
+                      onClick={() => runSearch(addSearchToken(searchForm.getValues("search"), f.token))}
+                    >
+                      {f.label}
+                      <span className="ml-auto font-mono text-[0.625rem] text-muted-foreground">{f.token}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+                {(mailbox?.labels.length ?? 0) > 0 && (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <TagIcon />
+                      Label
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-48">
+                      {mailbox!.labels.map((l) => (
+                        <DropdownMenuItem
+                          key={l.id}
+                          onClick={() => runSearch(addSearchToken(searchForm.getValues("search"), searchToken("label", l.name)))}
+                        >
+                          <LabelDot color={l.color} />
+                          <span className="truncate">{l.name}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={openHelp}>All search operators…</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </form>
       </div>
 
@@ -156,7 +393,11 @@ export function ThreadList({
             <EmptyHeader>
               <EmptyTitle>{q ? "No results" : `${VIEW_META[view].label} is empty`}</EmptyTitle>
               <EmptyDescription>
-                {q ? "Try different words." : view === "inbox" ? "New mail will show up here as it arrives." : "Nothing here yet."}
+                {q
+                  ? "Try different words or remove a filter. Search covers every folder except trash and spam."
+                  : view === "inbox"
+                    ? "New mail will show up here as it arrives."
+                    : "Nothing here yet."}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -169,16 +410,12 @@ export function ThreadList({
                 mailboxId={mailboxId}
                 view={view}
                 q={q}
+                meId={user.id}
                 active={params.threadId === t.id}
+                cursor={!params.threadId && cursor === t.id}
                 checked={selected.has(t.id)}
-                onCheck={(v) =>
-                  setSelected((s) => {
-                    const next = new Set(s)
-                    if (v) next.add(t.id)
-                    else next.delete(t.id)
-                    return next
-                  })
-                }
+                people={presence.get(t.id)}
+                onCheck={() => toggle(t.id)}
               />
             ))}
           </ul>
@@ -200,14 +437,15 @@ function IconAction({
   label,
   icon: Icon,
   onClick,
+  ...rest
 }: {
   label: string
   icon: typeof ArchiveIcon
-  onClick: () => void
-}) {
+  onClick?: () => void
+} & Omit<React.ComponentProps<typeof Button>, "onClick">) {
   return (
     <Tooltip>
-      <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} />}>
+      <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} {...rest} />}>
         <Icon />
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
@@ -220,32 +458,41 @@ function ThreadRow({
   mailboxId,
   view,
   q,
+  meId,
   active,
+  cursor,
   checked,
+  people,
   onCheck,
 }: {
   thread: ThreadSummary
   mailboxId: string
   view: View
   q?: string
+  meId: string
   active: boolean
+  cursor: boolean
   checked: boolean
-  onCheck: (v: boolean) => void
+  people?: PresenceEntry[]
+  onCheck: () => void
 }) {
   const senders = t.senders.length ? t.senders.join(", ") : "(no sender)"
   const unread = t.unread && !active
+  const replying = people?.some((p) => p.state === "replying")
   return (
     <li
+      id={`thread-row-${t.id}`}
       className={cn(
         "group relative flex gap-2 px-3 py-2.5 hover:bg-muted/50",
         active && "bg-muted",
         checked && "bg-primary/5",
+        cursor && "ring-2 ring-ring/50 ring-inset",
       )}
     >
       <Checkbox
         aria-label={`Select ${t.subject || "conversation"}`}
         checked={checked}
-        onCheckedChange={(v) => onCheck(Boolean(v))}
+        onCheckedChange={onCheck}
         className="relative z-10 mt-0.5"
       />
       <Link
@@ -260,13 +507,31 @@ function ThreadRow({
             {senders}
             {t.messageCount > 1 && <span className="ml-1 text-xs font-normal text-muted-foreground">{t.messageCount}</span>}
           </span>
+          {people && people.length > 0 && (
+            <span
+              className={cn(
+                "flex shrink-0 items-center gap-0.5 text-[0.625rem]",
+                replying ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
+              )}
+              title={presenceSentence(people) ?? undefined}
+            >
+              {replying ? <PencilSimpleLineIcon className="size-3" /> : <EyeIcon className="size-3" />}
+              <span className="max-w-16 truncate">{people.map((p) => p.name.split(" ")[0]).join(", ")}</span>
+            </span>
+          )}
           <span suppressHydrationWarning className={cn("shrink-0 text-xs", unread ? "font-medium" : "text-muted-foreground")}>
             {formatListDate(t.lastMessageAt)}
           </span>
         </span>
-        <span className={cn("truncate text-xs", unread ? "font-medium" : "text-foreground/80")}>
-          {t.hasDraft && <span className="mr-1 text-destructive">Draft</span>}
-          {t.subject || "(no subject)"}
+        <span className="flex min-w-0 items-center gap-1">
+          {t.labels.slice(0, 3).map((l) => (
+            <LabelChip key={l.id} label={l} />
+          ))}
+          {t.labels.length > 3 && <span className="text-[0.625rem] text-muted-foreground">+{t.labels.length - 3}</span>}
+          <span className={cn("min-w-0 truncate text-xs", unread ? "font-medium" : "text-foreground/80")}>
+            {t.hasDraft && <span className="mr-1 text-destructive">Draft</span>}
+            {t.subject || "(no subject)"}
+          </span>
         </span>
         <span className="flex items-center gap-1.5">
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{t.snippet}</span>
@@ -276,7 +541,11 @@ function ThreadRow({
             <Badge variant="outline" className="h-4 px-1 text-[0.625rem]">Closed</Badge>
           )}
           {t.assigneeName && (
-            <Badge variant="secondary" className="h-4 max-w-24 truncate px-1 text-[0.625rem]">{t.assigneeName}</Badge>
+            <span title={`Assigned to ${t.assigneeName}`} className="shrink-0">
+              <Avatar className={cn("size-4", t.assigneeId === meId && "ring-1 ring-primary")}>
+                <AvatarFallback className="text-[0.4375rem]">{initials(t.assigneeName)}</AvatarFallback>
+              </Avatar>
+            </span>
           )}
         </span>
       </Link>

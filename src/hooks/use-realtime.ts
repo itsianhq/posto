@@ -1,9 +1,7 @@
 import { useEffect, useRef } from "react"
+import type { HubEvent } from "@/server/realtime/user-hub"
 
-export type RealtimeEvent =
-  | { type: "message.new"; mailboxId: string; threadId: string; from: string; subject: string; snippet: string; spam: boolean }
-  | { type: "thread.updated"; mailboxId: string; threadIds: string[] }
-  | { type: "message.status"; mailboxId: string; threadId: string; messageId: string; status: string }
+export type RealtimeEvent = HubEvent
 
 export function useRealtime(onEvent: (event: RealtimeEvent) => void) {
   const handler = useRef(onEvent)

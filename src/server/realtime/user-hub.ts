@@ -12,6 +12,7 @@ export type HubEvent =
     }
   | { type: "thread.updated"; mailboxId: string; threadIds: string[] }
   | { type: "message.status"; mailboxId: string; threadId: string; messageId: string; status: string }
+  | { type: "thread.assigned"; mailboxId: string; threadIds: string[]; by: string; subject: string; count: number }
 
 /** One instance per user. Holds that user's open tabs and pushes mail events to them. */
 export class UserHub extends DurableObject<Env> {

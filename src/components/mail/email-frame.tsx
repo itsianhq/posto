@@ -43,7 +43,7 @@ export function EmailFrame({ html, allowRemote, title }: { html: string; allowRe
 
   const attach = useCallback(() => {
     const doc = ref.current?.contentDocument
-    if (!doc?.body) return
+    if (!doc?.body || !doc.defaultView) return
     const root = doc.documentElement
     // Emails often set height:100% on html/body, which would tie the content's height to
     // the frame's own and keep it collapsed. Inline !important beats anything they ship.
@@ -60,7 +60,14 @@ export function EmailFrame({ html, allowRemote, title }: { html: string; allowRe
     }
     measure()
     observer.current?.disconnect()
-    observer.current = new ResizeObserver(measure)
+    // Fitting changes the size being observed, so wait a frame rather than loop inside the callback.
+    let frame = 0
+    // The frame's own observer runs with the frame's layout. This page's observer would run
+    // before it and log "ResizeObserver loop" whenever an email opens.
+    observer.current = new doc.defaultView.ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    })
     observer.current.observe(root)
   }, [])
 

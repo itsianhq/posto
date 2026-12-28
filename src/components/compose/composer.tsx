@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { PaperclipIcon, PaperPlaneRightIcon, TrashIcon, XIcon } from "@phosphor-icons/react"
 import { cn } from "cn"
+import { useConfirm } from "@/components/confirm"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -35,7 +36,12 @@ export type ComposerProps = {
   onUndone: (result: { draftId: string; threadId: string; mailboxId: string }) => void
 }
 
+function htmlHasText(html: string) {
+  return html.replace(/<[^>]*>|&nbsp;/g, "").trim() !== ""
+}
+
 export function Composer({ draft, variant, sendable, onClose, onUndone }: ComposerProps) {
+  const confirm = useConfirm()
   const [mailboxId, setMailboxId] = useState(draft.mailboxId)
   const [to, setTo] = useState<Recipient[]>(draft.to)
   const [cc, setCc] = useState<Recipient[]>(draft.cc)
@@ -175,6 +181,19 @@ export function Composer({ draft, variant, sendable, onClose, onUndone }: Compos
   }
 
   async function discard() {
+    const s = latest.current
+    const recipients = s.to.length + s.cc.length + s.bcc.length
+    // A reply starts with recipients and a subject filled in, so only its text and files count.
+    const written =
+      htmlHasText(s.html) || attachments.length > 0 || (draft.mode === "new" && (recipients > 0 || s.subject.trim() !== ""))
+    if (written) {
+      const ok = await confirm({
+        title: "Discard this draft?",
+        description: "What you wrote is deleted. You can't undo this.",
+        action: "Discard",
+      })
+      if (!ok) return
+    }
     await deleteDraft({ data: { draftId: draft.id } }).catch(() => {})
     dirty.current = false
     onClose()

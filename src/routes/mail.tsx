@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { Outlet, createFileRoute, redirect, useNavigate, useParams, useRouter } from "@tanstack/react-router"
+import { ConfirmProvider } from "@/components/confirm"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { toast } from "@/components/ui/toast"
 import { AppSidebar } from "@/components/mail/app-sidebar"
@@ -75,12 +76,14 @@ function MailLayout() {
 
   return (
     <HelpProvider value={() => setHelpOpen(true)}>
-      <SidebarProvider>
-        <AppSidebar teamName={boot.teamName ?? "Posto"} data={sidebar} />
-        <SidebarInset className="h-svh min-w-0 overflow-hidden">
-          <Outlet />
-        </SidebarInset>
-      </SidebarProvider>
+      <ConfirmProvider>
+        <SidebarProvider>
+          <AppSidebar teamName={boot.teamName ?? "Posto"} data={sidebar} />
+          <SidebarInset className="h-svh min-w-0 overflow-hidden">
+            <Outlet />
+          </SidebarInset>
+        </SidebarProvider>
+      </ConfirmProvider>
       <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} shared={current?.type === "shared"} />
     </HelpProvider>
   )

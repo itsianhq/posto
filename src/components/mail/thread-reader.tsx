@@ -21,6 +21,7 @@ import {
   WarningOctagonIcon,
 } from "@phosphor-icons/react"
 import { cn } from "cn"
+import { useConfirm } from "@/components/confirm"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -56,6 +57,7 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
   const { q } = useSearch({ strict: false })
   const { user, mailbox } = useMailbox(mailboxId)
   const order = useThreadOrder()
+  const confirm = useConfirm()
   const { thread, messages, notes } = data
   const shared = thread.shared
   const sent = messages.filter((m) => !m.isDraft)
@@ -158,10 +160,23 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
   }
 
   // A thread that is only an unsent draft has nothing to move to trash, so discard it.
-  const trash = () =>
-    sent.length === 0
-      ? act("discard_drafts", "Draft discarded", "advance")
-      : act("trash", "Moved to trash", "advance")
+  async function trash() {
+    if (sent.length > 0) return act("trash", "Moved to trash", "advance")
+    const ok = await confirm({
+      title: "Discard this draft?",
+      description: "What you wrote is deleted. You can't undo this.",
+      action: "Discard",
+    })
+    if (ok) await act("discard_drafts", "Draft discarded", "advance")
+  }
+  async function deleteForever() {
+    const ok = await confirm({
+      title: "Delete this conversation forever?",
+      description: "The messages and their attachments are erased for everyone in this mailbox. You can't undo this.",
+      action: "Delete forever",
+    })
+    if (ok) await act("delete_forever", "Deleted forever", "advance")
+  }
   const inTrashOrSpam = thread.folder === "trash" || thread.folder === "spam"
   const toggleStatus = () =>
     act(thread.status === "closed" ? "reopen" : "close", thread.status === "closed" ? "Reopened" : "Closed", false)
@@ -218,7 +233,7 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
           <ToolbarButton
             label="Delete forever"
             icon={TrashIcon}
-            onClick={() => act("delete_forever", "Deleted forever", "advance")}
+            onClick={deleteForever}
           />
         ) : (
           <>

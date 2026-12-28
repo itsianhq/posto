@@ -18,6 +18,7 @@ import {
 } from "@phosphor-icons/react"
 import { cn } from "cn"
 import { Controller, useForm } from "react-hook-form"
+import { useConfirm } from "@/components/confirm"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -96,6 +97,7 @@ export function ThreadList({
   const presence = usePresenceByThread()
   const order = useThreadOrder()
   const openHelp = useOpenHelp()
+  const confirm = useConfirm()
   const [older, setOlder] = useState<ThreadSummary[]>([])
   const [nextBefore, setNextBefore] = useState(initial.nextBefore)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -162,9 +164,25 @@ export function ThreadList({
     }
   }
 
+  async function deleteForever() {
+    const n = selected.size
+    const ok = await confirm({
+      title: n === 1 ? "Delete this conversation forever?" : `Delete ${n} conversations forever?`,
+      description: "The messages and their attachments are erased for everyone in this mailbox. You can't undo this.",
+      action: "Delete forever",
+    })
+    if (ok) await bulk("delete_forever", "deleted")
+  }
+
   async function discardDrafts() {
     const ids = [...selected]
     if (ids.length === 0) return
+    const ok = await confirm({
+      title: ids.length === 1 ? "Discard this draft?" : `Discard ${ids.length} drafts?`,
+      description: "What you wrote is deleted. You can't undo this.",
+      action: "Discard",
+    })
+    if (!ok) return
     try {
       const { discardedDraftIds } = await threadAction({
         data: { mailboxId, threadIds: ids, action: "discard_drafts" },
@@ -312,7 +330,7 @@ export function ThreadList({
                   />
                 )}
                 {view === "trash" || view === "spam" ? (
-                  <IconAction label="Delete forever" onClick={() => bulk("delete_forever", "deleted")} icon={TrashIcon} />
+                  <IconAction label="Delete forever" onClick={deleteForever} icon={TrashIcon} />
                 ) : listsDrafts ? (
                   <IconAction label="Discard drafts" onClick={discardDrafts} icon={TrashIcon} />
                 ) : (

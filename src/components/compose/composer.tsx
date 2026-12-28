@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react"
 import { PaperclipIcon, PaperPlaneRightIcon, TrashIcon, XIcon } from "@phosphor-icons/react"
 import { cn } from "cn"
 import { useConfirm } from "@/components/confirm"
@@ -17,6 +17,7 @@ import { ComposeEditor, EditorToolbar, useComposeEditor } from "@/components/com
 import { RecipientInput, isValidEmail, type Recipient } from "@/components/compose/recipient-input"
 import { formatBytes } from "@/lib/format"
 import {
+  createDraft,
   deleteDraft,
   removeDraftAttachment,
   saveDraft,
@@ -28,10 +29,19 @@ import {
 type Sendable = { id: string; address: string; displayName: string; type: string }
 type Attachment = DraftView["attachments"][number] & { uploading?: boolean }
 
+export type ComposerHandle = {
+  /** Saves what's left to save. "empty" means there was never anything worth storing. */
+  flush: () => Promise<"saved" | "empty" | "error">
+}
+
 export type ComposerProps = {
   draft: DraftView
   variant: "inline" | "floating"
   sendable?: Sendable[]
+  /** Lets the owner wait for unsaved changes before it closes the composer. */
+  handle?: React.RefObject<ComposerHandle | null>
+  /** The draft was stored for the first time. */
+  onSaved?: (draftId: string) => void
   onClose: () => void
   onUndone: (result: { draftId: string; threadId: string; mailboxId: string }) => void
 }
@@ -40,7 +50,7 @@ function htmlHasText(html: string) {
   return html.replace(/<[^>]*>|&nbsp;/g, "").trim() !== ""
 }
 
-export function Composer({ draft, variant, sendable, onClose, onUndone }: ComposerProps) {
+export function Composer({ draft, variant, sendable, handle, onSaved, onClose, onUndone }: ComposerProps) {
   const confirm = useConfirm()
   const [mailboxId, setMailboxId] = useState(draft.mailboxId)
   const [to, setTo] = useState<Recipient[]>(draft.to)
@@ -58,29 +68,62 @@ export function Composer({ draft, variant, sendable, onClose, onUndone }: Compos
   const latest = useRef({ mailboxId, to, cc, bcc, subject, html })
   latest.current = { mailboxId, to, cc, bcc, subject, html }
 
-  const save = useCallback(async () => {
-    if (!dirty.current) return
-    dirty.current = false
-    setSaveState("saving")
-    try {
-      const s = latest.current
-      await saveDraft({
-        data: {
-          draftId: draft.id,
-          mailboxId: s.mailboxId,
-          to: s.to,
-          cc: s.cc,
-          bcc: s.bcc,
-          subject: s.subject,
-          html: s.html,
-        },
-      })
-      setSaveState("saved")
-    } catch {
-      dirty.current = true
-      setSaveState("error")
-    }
-  }, [draft.id])
+  // A new draft is stored on the first edit, so opening the composer and leaving keeps nothing.
+  const stored = useRef<Promise<DraftView> | null>(draft.saved ? Promise.resolve(draft) : null)
+  const mounted = useRef(false)
+  const ensureStored = useCallback(() => {
+    stored.current ??= createDraft({
+      data: {
+        draftId: draft.id,
+        mailboxId: draft.mailboxId,
+        mode: draft.mode,
+        sourceMessageId: draft.sourceMessageId ?? undefined,
+      },
+    }).then(
+      (created) => {
+        // Forwarded files are copied into the draft, so they get new ids.
+        setAttachments((a) => [...created.attachments, ...a.filter((x) => x.uploading)])
+        if (mounted.current) onSaved?.(created.id)
+        return created
+      },
+      (err: unknown) => {
+        stored.current = null
+        throw err
+      },
+    )
+    return stored.current
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft])
+
+  // Saves run one after another, so an older one can't overwrite a newer one.
+  const saving = useRef<Promise<void>>(Promise.resolve())
+  const save = useCallback(() => {
+    saving.current = saving.current.then(async () => {
+      if (!dirty.current) return
+      dirty.current = false
+      setSaveState("saving")
+      try {
+        await ensureStored()
+        const s = latest.current
+        await saveDraft({
+          data: {
+            draftId: draft.id,
+            mailboxId: s.mailboxId,
+            to: s.to,
+            cc: s.cc,
+            bcc: s.bcc,
+            subject: s.subject,
+            html: s.html,
+          },
+        })
+        setSaveState("saved")
+      } catch {
+        dirty.current = true
+        setSaveState("error")
+      }
+    })
+    return saving.current
+  }, [draft.id, ensureStored])
 
   useEffect(() => {
     dirty.current = true
@@ -91,10 +134,24 @@ export function Composer({ draft, variant, sendable, onClose, onUndone }: Compos
 
   useEffect(() => {
     dirty.current = false
+    mounted.current = true
     return () => {
+      mounted.current = false
       void save()
     }
   }, [save])
+
+  useImperativeHandle(
+    handle,
+    () => ({
+      flush: async () => {
+        await save()
+        if (dirty.current) return "error"
+        return stored.current ? "saved" : "empty"
+      },
+    }),
+    [save],
+  )
 
   const editor = useComposeEditor({
     content: draft.html,
@@ -116,6 +173,7 @@ export function Composer({ draft, variant, sendable, onClose, onUndone }: Compos
       const tempId = `tmp-${crypto.randomUUID()}`
       setAttachments((a) => [...a, { id: tempId, filename: file.name, size: file.size, mime: file.type, uploading: true }])
       try {
+        await ensureStored()
         const res = await fetch(`/api/drafts/${draft.id}/attachments`, {
           method: "POST",
           headers: {
@@ -135,8 +193,15 @@ export function Composer({ draft, variant, sendable, onClose, onUndone }: Compos
   }
 
   async function removeAttachment(id: string) {
-    setAttachments((a) => a.filter((x) => x.id !== id))
-    await removeDraftAttachment({ data: { draftId: draft.id, attachmentId: id } }).catch(() => {})
+    try {
+      const i = draft.attachments.findIndex((a) => a.id === id)
+      const created = await ensureStored()
+      const attachmentId = i < 0 ? id : (created.attachments[i]?.id ?? id)
+      setAttachments((a) => a.filter((x) => x.id !== attachmentId))
+      await removeDraftAttachment({ data: { draftId: draft.id, attachmentId } })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    }
   }
 
   async function send() {
@@ -161,6 +226,7 @@ export function Composer({ draft, variant, sendable, onClose, onUndone }: Compos
     try {
       dirty.current = true
       await save()
+      if (dirty.current) throw new Error("Couldn't save the message. Check your connection and try again.")
       const result = await sendDraft({ data: { draftId: draft.id } })
       onClose()
       toast("Sending…", {
@@ -183,9 +249,11 @@ export function Composer({ draft, variant, sendable, onClose, onUndone }: Compos
   async function discard() {
     const s = latest.current
     const recipients = s.to.length + s.cc.length + s.bcc.length
-    // A reply starts with recipients and a subject filled in, so only its text and files count.
+    // Nothing is stored until the first edit. After that, a reply still starts with
+    // recipients and a subject filled in, so only its text and files count.
     const written =
-      htmlHasText(s.html) || attachments.length > 0 || (draft.mode === "new" && (recipients > 0 || s.subject.trim() !== ""))
+      (stored.current !== null || dirty.current) &&
+      (htmlHasText(s.html) || attachments.length > 0 || (draft.mode === "new" && (recipients > 0 || s.subject.trim() !== "")))
     if (written) {
       const ok = await confirm({
         title: "Discard this draft?",
@@ -194,10 +262,12 @@ export function Composer({ draft, variant, sendable, onClose, onUndone }: Compos
       })
       if (!ok) return
     }
-    await deleteDraft({ data: { draftId: draft.id } }).catch(() => {})
+    dirty.current = false
+    await saving.current
+    if (stored.current) await deleteDraft({ data: { draftId: draft.id } }).catch(() => {})
     dirty.current = false
     onClose()
-    toast("Draft discarded")
+    if (written) toast("Draft discarded")
   }
 
   const totalSize = attachments.reduce((n, a) => n + a.size, 0)

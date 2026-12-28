@@ -39,7 +39,7 @@ import { toastMove } from "@/components/mail/undo-move"
 import { Composer } from "@/components/compose/composer"
 import { Spinner } from "@/components/ui/spinner"
 import { useShortcuts } from "@/hooks/use-shortcuts"
-import { createDraft, getDraft, type DraftView } from "@/server/fns/compose"
+import { getDraft, prepareDraft, type DraftView } from "@/server/fns/compose"
 import { setThreadLabels } from "@/server/fns/labels"
 import { assignThreads } from "@/server/fns/team"
 import { displayName, formatBytes, formatFullDate, formatListDate, initials } from "@/lib/format"
@@ -106,7 +106,7 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
     }
     setOpening(true)
     try {
-      setDraft(await createDraft({ data: { mailboxId: thread.mailboxId, mode, sourceMessageId } }))
+      setDraft(await prepareDraft({ data: { mailboxId: thread.mailboxId, mode, sourceMessageId } }))
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))
     } finally {

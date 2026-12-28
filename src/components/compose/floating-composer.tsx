@@ -1,34 +1,25 @@
-import { useEffect, useState } from "react"
-import { useNavigate } from "@tanstack/react-router"
+import { useEffect, useRef, useState } from "react"
+import { useNavigate, useRouter } from "@tanstack/react-router"
 import { MinusIcon, XIcon } from "@phosphor-icons/react"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import { Composer } from "@/components/compose/composer"
+import { Composer, type ComposerHandle } from "@/components/compose/composer"
 import type { View } from "@/lib/mail-views"
-import { createDraft, getDraft, listSendableMailboxes, type DraftView } from "@/server/fns/compose"
+import { getDraft, listSendableMailboxes, prepareDraft, type DraftView } from "@/server/fns/compose"
 
 type Sendable = Awaited<ReturnType<typeof listSendableMailboxes>>
 
-// Effects can run twice for one mount, so share in-flight loads instead of starting two.
-const inflight = new Map<string, Promise<DraftView>>()
-
 function loadDraft(compose: string, mailboxId: string) {
-  const key = compose === "new" ? `new:${mailboxId}` : compose
-  let p = inflight.get(key)
-  if (!p) {
-    p = compose === "new"
-      ? createDraft({ data: { mailboxId, mode: "new" } })
-      : getDraft({ data: { draftId: compose } })
-    inflight.set(key, p)
-    void p.finally(() => setTimeout(() => inflight.delete(key), 0)).catch(() => {})
-  }
-  return p
+  return compose === "new"
+    ? prepareDraft({ data: { mailboxId, mode: "new" } })
+    : getDraft({ data: { draftId: compose } })
 }
 
 export function FloatingComposer({ compose, mailboxId, view }: { compose: string; mailboxId: string; view: View }) {
   const navigate = useNavigate()
+  const router = useRouter()
   const [draft, setDraft] = useState<DraftView | null>(null)
   const [sendable, setSendable] = useState<Sendable>([])
   const [minimized, setMinimized] = useState(false)
@@ -53,10 +44,10 @@ export function FloatingComposer({ compose, mailboxId, view }: { compose: string
     if (draft && draft.id === compose) return
     let active = true
     loadDraft(compose, mailboxId)
-      .then(async (d) => {
+      .then((d) => {
         if (!active) return
         setDraft(d)
-        if (compose === "new") await setParam(d.id)
+        setMinimized(false)
       })
       .catch(async (err) => {
         if (!active) return
@@ -69,7 +60,21 @@ export function FloatingComposer({ compose, mailboxId, view }: { compose: string
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [compose])
 
-  const close = () => void setParam(undefined)
+  const composer = useRef<ComposerHandle>(null)
+  const dismiss = () => void setParam(undefined)
+
+  async function close() {
+    const result = await composer.current?.flush()
+    if (result === "error") {
+      toast.error("Couldn't save this draft. Check your connection and try again.")
+      return
+    }
+    await setParam(undefined)
+    if (result === "saved") {
+      toast("Draft saved")
+      await router.invalidate()
+    }
+  }
 
   return (
     <section
@@ -98,7 +103,9 @@ export function FloatingComposer({ compose, mailboxId, view }: { compose: string
             draft={draft}
             variant="floating"
             sendable={sendable}
-            onClose={close}
+            handle={composer}
+            onSaved={(id) => void setParam(id).then(() => router.invalidate())}
+            onClose={dismiss}
             onUndone={(r) => {
               void navigate({
                 to: "/mail/$mailboxId/$view",

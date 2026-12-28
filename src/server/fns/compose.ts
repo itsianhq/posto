@@ -27,7 +27,9 @@ const MODES = ["new", "reply", "reply_all", "forward"] as const
 
 export type DraftView = {
   id: string
-  threadId: string
+  /** False until the draft is stored, which happens on the first edit. */
+  saved: boolean
+  sourceMessageId: string | null
   mailboxId: string
   mode: (typeof MODES)[number]
   to: EmailAddress[]
@@ -55,7 +57,8 @@ async function toView(draft: typeof schema.messages.$inferSelect): Promise<Draft
   })
   return {
     id: draft.id,
-    threadId: draft.threadId,
+    saved: true,
+    sourceMessageId: draft.sourceMessageId,
     mailboxId: draft.mailboxId,
     mode: draft.composeMode ?? "new",
     to: JSON.parse(draft.toJson),
@@ -78,77 +81,133 @@ function dedupe(list: EmailAddress[], exclude: Set<string>) {
   })
 }
 
+const draftSource = z.object({
+  mailboxId: z.string(),
+  mode: z.enum(MODES),
+  sourceMessageId: z.string().optional(),
+})
+
+/** Everything a new draft starts with: who it's to, its subject, signature and forwarded files. */
+async function startDraft(userId: string, data: z.infer<typeof draftSource>) {
+  await requireMailbox(userId, data.mailboxId)
+  const db = getDb()
+  const { mailbox, address } = await mailboxAddress(data.mailboxId)
+  const start = {
+    mailbox,
+    from: { name: mailbox.displayName, address } satisfies EmailAddress,
+    threadId: null as string | null,
+    to: [] as EmailAddress[],
+    cc: [] as EmailAddress[],
+    subject: "",
+    html: signatureHtml(mailbox.signatureHtml),
+    inReplyTo: null as string | null,
+    references: [] as string[],
+    files: [] as Array<{ source: typeof schema.attachments.$inferSelect; embedded: boolean }>,
+  }
+  if (data.mode === "new" || !data.sourceMessageId) return start
+
+  const source = await db.query.messages.findFirst({
+    where: and(eq(schema.messages.id, data.sourceMessageId), eq(schema.messages.mailboxId, data.mailboxId)),
+  })
+  if (!source) throw new Error("Original message not found.")
+  start.threadId = source.threadId
+
+  if (data.mode === "forward") {
+    start.subject = prefixSubject("Fwd", source.subject)
+    const atts = await db.query.attachments.findMany({ where: eq(schema.attachments.messageId, source.id) })
+    // Images shown inside the original stay embedded; everything else is a normal attachment.
+    const shown = referencedCids(await rawHtmlBody(source))
+    start.files = atts.map((a) => ({ source: a, embedded: a.contentId !== null && shown.has(a.contentId) }))
+    return start
+  }
+
+  const from = JSON.parse(source.fromJson) as EmailAddress
+  const srcTo = JSON.parse(source.toJson) as EmailAddress[]
+  const srcCc = JSON.parse(source.ccJson) as EmailAddress[]
+  const srcReplyTo = JSON.parse(source.replyToJson) as EmailAddress[]
+  const self = new Set([address.toLowerCase()])
+  start.subject = prefixSubject("Re", source.subject)
+  const primary = source.direction === "out" ? srcTo : srcReplyTo.length ? srcReplyTo : [from]
+  start.to = dedupe(primary, self)
+  if (data.mode === "reply_all") {
+    const extra = source.direction === "out" ? srcCc : [...srcTo, ...srcCc]
+    start.cc = dedupe(extra, new Set([...self, ...start.to.map((a) => a.address.toLowerCase())]))
+  }
+  start.inReplyTo = source.rfcMessageId
+  start.references = [
+    ...(JSON.parse(source.referencesJson) as string[]),
+    ...(source.rfcMessageId ? [source.rfcMessageId] : []),
+  ].slice(-30)
+  return start
+}
+
+/**
+ * What the composer shows when it opens. Nothing is stored until the person writes
+ * something, which is when the composer calls createDraft with this id.
+ */
+export const prepareDraft = createServerFn({ method: "GET" })
+  .validator(draftSource)
+  .handler(async ({ data }): Promise<DraftView> => {
+    const user = await requireUser()
+    const start = await startDraft(user.id, data)
+    return {
+      id: crypto.randomUUID(),
+      saved: false,
+      sourceMessageId: data.sourceMessageId ?? null,
+      mailboxId: data.mailboxId,
+      mode: data.mode,
+      to: start.to,
+      cc: start.cc,
+      bcc: [],
+      subject: start.subject,
+      html: start.html,
+      attachments: start.files
+        .filter((f) => !f.embedded)
+        .map(({ source: a }) => ({ id: a.id, filename: a.filename, size: a.size, mime: a.mime })),
+      updatedAt: Date.now(),
+    }
+  })
+
+/** Stores a prepared draft. Safe to repeat with the same id if a response got lost. */
 export const createDraft = createServerFn({ method: "POST" })
-  .validator(
-    z.object({
-      mailboxId: z.string(),
-      mode: z.enum(MODES),
-      sourceMessageId: z.string().optional(),
-    }),
-  )
+  .validator(draftSource.extend({ draftId: z.uuid() }))
   .handler(async ({ data }) => {
     const user = await requireUser()
-    await requireMailbox(user.id, data.mailboxId)
     const db = getDb()
-    const { mailbox, address } = await mailboxAddress(data.mailboxId)
-    const draftId = crypto.randomUUID()
+    const draftId = data.draftId
+    const existing = await db.query.messages.findFirst({ where: eq(schema.messages.id, draftId) })
+    if (existing) return toView(await loadDraft(user.id, draftId))
 
-    let threadId: string
-    let to: EmailAddress[] = []
-    let cc: EmailAddress[] = []
-    let subject = ""
-    let inReplyTo: string | null = null
-    let references: string[] = []
+    const start = await startDraft(user.id, data)
     const copies: (typeof schema.attachments.$inferInsert)[] = []
+    for (const { source: a, embedded } of start.files) {
+      const obj = await getBlob(a.blobKey)
+      if (!obj) continue
+      const id = crypto.randomUUID()
+      const key = blobKeys.attachment(draftId, id)
+      await putBlob(key, await obj.arrayBuffer(), a.mime)
+      copies.push({
+        id,
+        messageId: draftId,
+        filename: a.filename,
+        mime: a.mime,
+        size: a.size,
+        blobKey: key,
+        inline: embedded,
+        contentId: embedded ? a.contentId : null,
+      })
+    }
 
-    if (data.mode === "new" || !data.sourceMessageId) {
-      threadId = crypto.randomUUID()
+    const threadId = start.threadId ?? crypto.randomUUID()
+    if (!start.threadId) {
       await db.insert(schema.threads).values({
         id: threadId,
         mailboxId: data.mailboxId,
         folder: "drafts",
         messageCount: 0,
-        status: mailbox.type === "shared" ? "open" : null,
+        status: start.mailbox.type === "shared" ? "open" : null,
       })
-    } else {
-      const source = await db.query.messages.findFirst({
-        where: and(eq(schema.messages.id, data.sourceMessageId), eq(schema.messages.mailboxId, data.mailboxId)),
-      })
-      if (!source) throw new Error("Original message not found.")
-      threadId = source.threadId
-      const from = JSON.parse(source.fromJson) as EmailAddress
-      const srcTo = JSON.parse(source.toJson) as EmailAddress[]
-      const srcCc = JSON.parse(source.ccJson) as EmailAddress[]
-      const srcReplyTo = JSON.parse(source.replyToJson) as EmailAddress[]
-      const self = new Set([address.toLowerCase()])
-
-      if (data.mode === "forward") {
-        subject = prefixSubject("Fwd", source.subject)
-        const atts = await db.query.attachments.findMany({ where: eq(schema.attachments.messageId, source.id) })
-        // Images shown inside the original stay embedded; everything else is a normal attachment.
-        const shown = referencedCids(await rawHtmlBody(source))
-        for (const a of atts) {
-          const embedded = a.contentId !== null && shown.has(a.contentId)
-          const obj = await getBlob(a.blobKey)
-          if (!obj) continue
-          const id = crypto.randomUUID()
-          const key = blobKeys.attachment(draftId, id)
-          await putBlob(key, await obj.arrayBuffer(), a.mime)
-          copies.push({ id, messageId: draftId, filename: a.filename, mime: a.mime, size: a.size, blobKey: key, inline: embedded, contentId: embedded ? a.contentId : null })
-        }
-      } else {
-        subject = prefixSubject("Re", source.subject)
-        const primary = source.direction === "out" ? srcTo : srcReplyTo.length ? srcReplyTo : [from]
-        to = dedupe(primary, self)
-        if (data.mode === "reply_all") {
-          const extra = source.direction === "out" ? srcCc : [...srcTo, ...srcCc]
-          cc = dedupe(extra, new Set([...self, ...to.map((a) => a.address.toLowerCase())]))
-        }
-        inReplyTo = source.rfcMessageId
-        references = [...(JSON.parse(source.referencesJson) as string[]), ...(source.rfcMessageId ? [source.rfcMessageId] : [])].slice(-30)
-      }
     }
-
     await db.insert(schema.messages).values({
       id: draftId,
       threadId,
@@ -157,13 +216,13 @@ export const createDraft = createServerFn({ method: "POST" })
       isDraft: true,
       composeMode: data.mode,
       sourceMessageId: data.mode === "new" ? null : (data.sourceMessageId ?? null),
-      inReplyTo,
-      referencesJson: JSON.stringify(references),
-      fromJson: JSON.stringify({ name: mailbox.displayName, address }),
-      toJson: JSON.stringify(to),
-      ccJson: JSON.stringify(cc),
-      subject,
-      htmlBody: signatureHtml(mailbox.signatureHtml),
+      inReplyTo: start.inReplyTo,
+      referencesJson: JSON.stringify(start.references),
+      fromJson: JSON.stringify(start.from),
+      toJson: JSON.stringify(start.to),
+      ccJson: JSON.stringify(start.cc),
+      subject: start.subject,
+      htmlBody: start.html,
       createdBy: user.id,
     })
     if (copies.length) await db.insert(schema.attachments).values(copies)

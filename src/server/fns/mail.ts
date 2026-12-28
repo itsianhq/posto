@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start"
-import { and, asc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 import { getBlobText } from "@/server/blobs"
 import { getDb, schema } from "@/server/db/client"
@@ -8,6 +8,7 @@ import type { EmailAddress } from "@/server/mail/address"
 import { sanitizeEmailHtml } from "@/server/mail/render"
 import { searchConditions, viewCondition } from "@/server/mail/thread-filters"
 import { deleteThreadsForever } from "@/server/mail/delete"
+import { discardDraftsInThreads } from "@/server/mail/drafts"
 import { notifyMailbox } from "@/server/realtime/notify"
 import { FOLDERS, VIEWS, type View } from "@/lib/mail-views"
 import type { LabelInfo } from "@/lib/labels"
@@ -36,8 +37,9 @@ export const getSidebar = createServerFn({ method: "GET" }).handler(async () => 
               LEFT JOIN thread_reads r ON r.thread_id = t.id AND r.user_id = ${user.id}
              WHERE t.mailbox_id = m.id AND t.folder = 'inbox'
                AND (r.read_at IS NULL OR r.read_at < t.last_message_at)) AS unread,
-           (SELECT count(*) FROM messages x WHERE x.mailbox_id = m.id AND x.is_draft = 1
-               AND x.created_by = ${user.id}) AS drafts,
+           (SELECT count(*) FROM messages x JOIN threads xt ON xt.id = x.thread_id
+             WHERE x.mailbox_id = m.id AND x.is_draft = 1 AND x.created_by = ${user.id}
+               AND (xt.message_count = 0 OR xt.folder NOT IN ('trash', 'spam'))) AS drafts,
            (SELECT count(*) FROM threads a WHERE a.mailbox_id = m.id AND a.assignee_user_id = ${user.id}
                AND a.folder NOT IN ('trash', 'spam') AND coalesce(a.status, 'open') = 'open') AS assigned
       FROM mailbox_members mm
@@ -172,7 +174,8 @@ export const listThreads = createServerFn({ method: "GET" })
       senders: (JSON.parse(r.senders ?? "[]") as Array<string | null>).filter(Boolean) as string[],
       messageCount: r.messageCount,
       lastMessageAt: r.lastMessageAt,
-      unread: r.readAt === null || r.readAt < r.lastMessageAt,
+      // An unsent draft has no messages to read.
+      unread: r.messageCount > 0 && (r.readAt === null || r.readAt < r.lastMessageAt),
       starred: Boolean(r.starred),
       hasAttachments: Boolean(r.hasAttachments),
       folder: r.folder,
@@ -277,14 +280,6 @@ export const getThread = createServerFn({ method: "GET" })
       })
     }
 
-    await db
-      .insert(schema.threadReads)
-      .values({ threadId: thread.id, userId: user.id, readAt: new Date() })
-      .onConflictDoUpdate({
-        target: [schema.threadReads.threadId, schema.threadReads.userId],
-        set: { readAt: new Date() },
-      })
-
     const [assignee, mailbox, noteRows, labelRows] = await Promise.all([
       thread.assigneeUserId
         ? db.query.user.findFirst({ where: eq(schema.user.id, thread.assigneeUserId) })
@@ -328,6 +323,31 @@ export const getThread = createServerFn({ method: "GET" })
     }
   })
 
+/**
+ * Marks an open conversation as read. Separate from getThread because links preload
+ * on hover, and hovering a conversation must not mark it read.
+ */
+export const markThreadRead = createServerFn({ method: "POST" })
+  .validator(z.object({ threadId: z.string() }))
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    const { thread } = await requireThread(user.id, data.threadId)
+    const db = getDb()
+    const read = await db.query.threadReads.findFirst({
+      where: and(eq(schema.threadReads.threadId, thread.id), eq(schema.threadReads.userId, user.id)),
+    })
+    if (read && read.readAt >= thread.lastMessageAt) return { changed: false }
+    const readAt = new Date()
+    await db
+      .insert(schema.threadReads)
+      .values({ threadId: thread.id, userId: user.id, readAt })
+      .onConflictDoUpdate({
+        target: [schema.threadReads.threadId, schema.threadReads.userId],
+        set: { readAt },
+      })
+    return { changed: true }
+  })
+
 const ACTIONS = [
   "archive",
   "inbox",
@@ -339,6 +359,7 @@ const ACTIONS = [
   "star",
   "unstar",
   "delete_forever",
+  "discard_drafts",
   "close",
   "reopen",
 ] as const
@@ -360,8 +381,11 @@ export const threadAction = createServerFn({ method: "POST" })
       eq(schema.threads.mailboxId, data.mailboxId),
       inArray(schema.threads.id, data.threadIds),
     )
+    // Threads that only hold an unsent draft stay in "drafts"; no other folder lists them.
     const setFolder = (folder: (typeof FOLDERS)[number]) =>
-      db.update(schema.threads).set({ folder }).where(scope)
+      db.update(schema.threads).set({ folder }).where(and(scope, gt(schema.threads.messageCount, 0)))
+    const drafts = { userId: user.id, mailboxId: data.mailboxId, threadIds: data.threadIds }
+    let discardedDraftIds: string[] = []
 
     switch (data.action) {
       case "archive":
@@ -373,6 +397,10 @@ export const threadAction = createServerFn({ method: "POST" })
         break
       case "trash":
         await setFolder("trash")
+        discardedDraftIds = await discardDraftsInThreads({ ...drafts, unsentOnly: true })
+        break
+      case "discard_drafts":
+        discardedDraftIds = await discardDraftsInThreads(drafts)
         break
       case "spam":
         await setFolder("spam")
@@ -416,12 +444,13 @@ export const threadAction = createServerFn({ method: "POST" })
         break
     }
 
-    if (data.action !== "read" && data.action !== "unread") {
+    // Read state and drafts are private to this user, so teammates don't need to refresh.
+    if (data.action !== "read" && data.action !== "unread" && data.action !== "discard_drafts") {
       await notifyMailbox(data.mailboxId, {
         type: "thread.updated",
         mailboxId: data.mailboxId,
         threadIds: data.threadIds,
       })
     }
-    return { ok: true }
+    return { ok: true, discardedDraftIds }
   })

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { Link, useNavigate, useParams, useRouter } from "@tanstack/react-router"
+import { Link, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router"
 import {
   ArchiveIcon,
   EnvelopeSimpleIcon,
@@ -68,6 +68,14 @@ const QUICK_FILTERS: Array<{ token: string; label: string; sharedOnly?: boolean 
   { token: "in:anywhere", label: "Include trash and spam" },
 ]
 
+/** Bulk actions that change a row in place; every other action removes it from the list. */
+const OLDER_PATCH: Partial<Record<ThreadAction, Partial<ThreadSummary>>> = {
+  read: { unread: false },
+  unread: { unread: true },
+  star: { starred: true },
+  unstar: { starred: false },
+}
+
 export function ThreadList({
   mailboxId,
   view,
@@ -82,6 +90,7 @@ export function ThreadList({
   const router = useRouter()
   const navigate = useNavigate()
   const params = useParams({ strict: false }) as { threadId?: string }
+  const { compose } = useSearch({ strict: false })
   const { user, mailbox } = useMailbox(mailboxId)
   const shared = mailbox?.type === "shared"
   const presence = usePresenceByThread()
@@ -116,6 +125,12 @@ export function ThreadList({
     })
   }, [initial])
 
+  // Pages loaded with "Load older" aren't refetched, so mirror the read state here.
+  useEffect(() => {
+    if (!params.threadId) return
+    setOlder((o) => o.map((t) => (t.id === params.threadId && t.unread ? { ...t, unread: false } : t)))
+  }, [params.threadId])
+
   async function loadMore() {
     if (!nextBefore) return
     setLoadingMore(true)
@@ -134,9 +149,35 @@ export function ThreadList({
     try {
       await threadAction({ data: { mailboxId, threadIds: ids, action } })
       setSelected(new Set())
-      setOlder((o) => (["read", "unread", "star", "unstar"].includes(action) ? o : o.filter((t) => !ids.includes(t.id))))
+      setOlder((o) => {
+        const patch = OLDER_PATCH[action]
+        return patch
+          ? o.map((t) => (ids.includes(t.id) ? { ...t, ...patch } : t))
+          : o.filter((t) => !ids.includes(t.id))
+      })
       await router.invalidate()
       toast(`${ids.length} conversation${ids.length > 1 ? "s" : ""} ${label}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  async function discardDrafts() {
+    const ids = [...selected]
+    if (ids.length === 0) return
+    try {
+      const { discardedDraftIds } = await threadAction({
+        data: { mailboxId, threadIds: ids, action: "discard_drafts" },
+      })
+      setSelected(new Set())
+      setOlder((o) => o.filter((t) => !ids.includes(t.id)))
+      // Close the draft if it's the one open in the reader or the composer.
+      if ((params.threadId && ids.includes(params.threadId)) || (compose && discardedDraftIds.includes(compose))) {
+        await navigate({ to: "/mail/$mailboxId/$view", params: { mailboxId, view }, search: { q } })
+      }
+      await router.invalidate()
+      const n = discardedDraftIds.length
+      toast(`${n} draft${n === 1 ? "" : "s"} discarded`)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))
     }
@@ -222,11 +263,13 @@ export function ThreadList({
 
   // When conversations are selected, action keys apply to them rather than the open one.
   const hasSelection = selected.size > 0
+  // A search from the drafts view lists whole conversations, so only the plain view discards.
+  const listsDrafts = view === "drafts" && !q
   useShortcuts(
     {
       e: () => (view === "inbox" ? void bulk("archive", "archived") : false),
-      "#": () => (view === "trash" || view === "spam" ? false : void bulk("trash", "moved to trash")),
-      "!": () => (view === "spam" ? false : void bulk("spam", "reported as spam")),
+      "#": () => (view === "trash" || view === "spam" ? false : void (listsDrafts ? discardDrafts() : bulk("trash", "moved to trash"))),
+      "!": () => (view === "spam" || listsDrafts ? false : void bulk("spam", "reported as spam")),
       U: () => void bulk("unread", "marked unread"),
       I: () => void bulk("read", "marked read"),
       s: () => void bulk(selectedThreads.every((t) => t.starred) ? "unstar" : "star", "updated"),
@@ -270,6 +313,8 @@ export function ThreadList({
                 )}
                 {view === "trash" || view === "spam" ? (
                   <IconAction label="Delete forever" onClick={() => bulk("delete_forever", "deleted")} icon={TrashIcon} />
+                ) : listsDrafts ? (
+                  <IconAction label="Discard drafts" onClick={discardDrafts} icon={TrashIcon} />
                 ) : (
                   <IconAction label="Move to trash" onClick={() => bulk("trash", "moved to trash")} icon={TrashIcon} />
                 )}

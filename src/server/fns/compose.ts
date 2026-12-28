@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, like, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import { blobKeys, deleteBlobs, getBlob, putBlob } from "@/server/blobs"
 import { getDb, schema } from "@/server/db/client"
+import { discardDraft } from "@/server/mail/drafts"
 import { requireMailbox, requireUser } from "@/server/mail/access"
 import type { EmailAddress } from "@/server/mail/address"
 import {
@@ -226,21 +227,11 @@ export const saveDraft = createServerFn({ method: "POST" })
     return { savedAt: Date.now() }
   })
 
-async function discard(draft: typeof schema.messages.$inferSelect) {
-  const db = getDb()
-  const atts = await db.query.attachments.findMany({ where: eq(schema.attachments.messageId, draft.id) })
-  await db.delete(schema.messages).where(eq(schema.messages.id, draft.id))
-  await db
-    .delete(schema.threads)
-    .where(and(eq(schema.threads.id, draft.threadId), eq(schema.threads.messageCount, 0)))
-  await deleteBlobs(atts.map((a) => a.blobKey))
-}
-
 export const deleteDraft = createServerFn({ method: "POST" })
   .validator(z.object({ draftId: z.string() }))
   .handler(async ({ data }) => {
     const user = await requireUser()
-    await discard(await loadDraft(user.id, data.draftId))
+    await discardDraft(await loadDraft(user.id, data.draftId))
     return { ok: true }
   })
 

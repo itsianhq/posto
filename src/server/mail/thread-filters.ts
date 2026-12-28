@@ -18,7 +18,8 @@ export function viewCondition(view: View, userId: string): SQL {
     case "assigned":
       return sql`t.assignee_user_id = ${userId} AND ${NOT_BIN}`
     case "drafts":
-      return sql`EXISTS (SELECT 1 FROM messages d WHERE d.thread_id = t.id AND d.is_draft = 1 AND d.created_by = ${userId})`
+      return sql`EXISTS (SELECT 1 FROM messages d WHERE d.thread_id = t.id AND d.is_draft = 1 AND d.created_by = ${userId})
+                 AND (t.message_count = 0 OR ${NOT_BIN})`
     case "sent":
       return sql`EXISTS (SELECT 1 FROM messages s WHERE s.thread_id = t.id AND s.direction = 'out' AND s.is_draft = 0) AND ${NOT_BIN}`
     default:

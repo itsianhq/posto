@@ -42,7 +42,7 @@ import { setThreadLabels } from "@/server/fns/labels"
 import { assignThreads } from "@/server/fns/team"
 import { displayName, formatBytes, formatFullDate, formatListDate, initials } from "@/lib/format"
 import { searchToken } from "@/lib/search-query"
-import { threadAction, type MessageView, type ThreadAction, type View, type getThread } from "@/server/fns/mail"
+import { markThreadRead, threadAction, type MessageView, type ThreadAction, type View, type getThread } from "@/server/fns/mail"
 
 type ThreadData = Awaited<ReturnType<typeof getThread>>
 
@@ -73,6 +73,15 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
     setBaseline((b) => (draft ? (b ?? sent.length) : null))
   }, [draft])
   const arrivedWhileWriting = draft && baseline !== null ? sent.slice(baseline) : []
+
+  // Opening the conversation, or a new message arriving while it's open, marks it read.
+  const latestMessageId = sent.at(-1)?.id
+  useEffect(() => {
+    if (!latestMessageId) return
+    markThreadRead({ data: { threadId: thread.id } })
+      .then((r) => (r.changed ? router.invalidate() : undefined))
+      .catch(() => {})
+  }, [thread.id, latestMessageId, router])
 
   const people = useThreadPresence(thread.id)
   const othersReplying = people.filter((p) => p.state === "replying")
@@ -148,13 +157,18 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
     }
   }
 
+  // A thread that is only an unsent draft has nothing to move to trash, so discard it.
+  const trash = () =>
+    sent.length === 0
+      ? act("discard_drafts", "Draft discarded", "advance")
+      : act("trash", "Moved to trash", "advance")
   const inTrashOrSpam = thread.folder === "trash" || thread.folder === "spam"
   const toggleStatus = () =>
     act(thread.status === "closed" ? "reopen" : "close", thread.status === "closed" ? "Reopened" : "Closed", false)
 
   useShortcuts({
     e: () => (thread.folder === "inbox" ? void act("archive", "Archived", "advance") : false),
-    "#": () => (inTrashOrSpam ? false : void act("trash", "Moved to trash", "advance")),
+    "#": () => (inTrashOrSpam ? false : void trash()),
     "!": () => (thread.folder === "spam" ? false : void act("spam", "Reported as spam", "advance")),
     s: () => void act(thread.starred ? "unstar" : "star", thread.starred ? "Unstarred" : "Starred", false),
     U: () => void act("unread", "Marked as unread", "list"),
@@ -208,7 +222,12 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
           />
         ) : (
           <>
-            <ToolbarButton label="Move to trash" shortcut={["#"]} icon={TrashIcon} onClick={() => act("trash", "Moved to trash", "advance")} />
+            <ToolbarButton
+              label={sent.length === 0 ? "Discard draft" : "Move to trash"}
+              shortcut={["#"]}
+              icon={TrashIcon}
+              onClick={trash}
+            />
             <ToolbarButton
               label="Report spam"
               shortcut={["!"]}

@@ -26,17 +26,23 @@ export function EmailFrame({ html, allowRemote, title }: { html: string; allowRe
   const [height, setHeight] = useState(0)
 
   const attach = useCallback(() => {
-    const body = ref.current?.contentDocument?.body
-    if (!body) return
-    // The document's scrollHeight never drops below the frame's own height, so measure the body.
-    const measure = () => {
-      const rect = body.getBoundingClientRect()
-      setHeight(Math.max(24, Math.ceil(rect.height + rect.top)))
+    const doc = ref.current?.contentDocument
+    if (!doc?.body) return
+    const root = doc.documentElement
+    // Emails often set height:100% on html/body, which would tie the content's height to
+    // the frame's own and keep it collapsed. Inline !important beats anything they ship.
+    for (const el of [root, doc.body]) {
+      el.style.setProperty("height", "auto", "important")
+      el.style.setProperty("min-height", "0", "important")
+      el.style.setProperty("max-height", "none", "important")
     }
+    // Measure <html>'s box: it includes body margins and floats, and unlike scrollHeight
+    // it can get smaller than the frame.
+    const measure = () => setHeight(Math.max(24, Math.ceil(root.getBoundingClientRect().height)))
     measure()
     observer.current?.disconnect()
     observer.current = new ResizeObserver(measure)
-    observer.current.observe(body)
+    observer.current.observe(root)
   }, [])
 
   useEffect(() => {

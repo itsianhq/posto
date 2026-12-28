@@ -16,6 +16,22 @@ function buildDoc(html: string, allowRemote: boolean) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>${BASE_CSS}</style></head><body>${html}</body></html>`
 }
 
+/** Below this the text is unreadable, so wider emails scroll sideways instead. */
+const MIN_ZOOM = 0.4
+
+/** Shrinks an email that is wider than the frame (fixed-width newsletters) until it fits. */
+function fitWidth(root: HTMLElement, body: HTMLElement) {
+  body.style.removeProperty("zoom")
+  const available = root.clientWidth
+  if (available === 0) return
+  // Percentage widths grow as the zoom shrinks, so one pass isn't always enough.
+  let zoom = 1
+  for (let i = 0; i < 3 && root.scrollWidth > available + 1 && zoom > MIN_ZOOM; i++) {
+    zoom = Math.max(MIN_ZOOM, zoom * (available / root.scrollWidth))
+    body.style.setProperty("zoom", String(zoom), "important")
+  }
+}
+
 /**
  * Renders sanitized email HTML in an iframe that can't run scripts. It keeps
  * same-origin so the parent can size it and cid: images load with the session cookie.
@@ -38,7 +54,10 @@ export function EmailFrame({ html, allowRemote, title }: { html: string; allowRe
     }
     // Measure <html>'s box: it includes body margins and floats, and unlike scrollHeight
     // it can get smaller than the frame.
-    const measure = () => setHeight(Math.max(24, Math.ceil(root.getBoundingClientRect().height)))
+    const measure = () => {
+      fitWidth(root, doc.body)
+      setHeight(Math.max(24, Math.ceil(root.getBoundingClientRect().height)))
+    }
     measure()
     observer.current?.disconnect()
     observer.current = new ResizeObserver(measure)

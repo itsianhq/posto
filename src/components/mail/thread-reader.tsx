@@ -35,6 +35,7 @@ import { LabelChip, LabelPicker } from "@/components/mail/labels"
 import { neighborAfterRemoval, useMailbox, useThreadOrder } from "@/components/mail/mail-context"
 import { NoteCard, NoteComposer } from "@/components/mail/notes"
 import { presenceSentence, useReportPresence, useThreadPresence } from "@/components/mail/presence"
+import { toastMove } from "@/components/mail/undo-move"
 import { Composer } from "@/components/compose/composer"
 import { Spinner } from "@/components/ui/spinner"
 import { useShortcuts } from "@/hooks/use-shortcuts"
@@ -129,8 +130,8 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
 
   async function act(action: ThreadAction, label: string, leave: "advance" | "list" | false) {
     try {
-      await threadAction({ data: { mailboxId, threadIds: [thread.id], action } })
-      toast(label)
+      const { move } = await threadAction({ data: { mailboxId, threadIds: [thread.id], action } })
+      toastMove(label, { mailboxId, move, onUndone: () => router.invalidate() })
       if (leave === "advance") await advance()
       else if (leave === "list") await toList()
       await router.invalidate()

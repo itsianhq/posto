@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start"
-import { and, asc, eq, gt, inArray, sql } from "drizzle-orm"
+import { and, asc, eq, gt, inArray, ne, sql } from "drizzle-orm"
 import { z } from "zod"
 import { getBlobText } from "@/server/blobs"
 import { getDb, schema } from "@/server/db/client"
@@ -10,7 +10,7 @@ import { searchConditions, viewCondition } from "@/server/mail/thread-filters"
 import { deleteThreadsForever } from "@/server/mail/delete"
 import { discardDraftsInThreads } from "@/server/mail/drafts"
 import { notifyMailbox } from "@/server/realtime/notify"
-import { FOLDERS, VIEWS, type View } from "@/lib/mail-views"
+import { FOLDERS, VIEWS, type Folder, type View } from "@/lib/mail-views"
 import type { LabelInfo } from "@/lib/labels"
 import { isEmptySearch, parseSearch } from "@/lib/search-query"
 
@@ -363,6 +363,18 @@ const ACTIONS = [
 ] as const
 export type ThreadAction = (typeof ACTIONS)[number]
 
+/** Where each move action puts a conversation. */
+const MOVES: Partial<Record<ThreadAction, Folder>> = {
+  archive: "archive",
+  inbox: "inbox",
+  not_spam: "inbox",
+  trash: "trash",
+  spam: "spam",
+}
+
+/** What an undo needs: where the conversations went, and where each one came from. */
+export type ThreadMove = { to: Folder; from: Array<{ threadId: string; folder: Folder }> }
+
 export const threadAction = createServerFn({ method: "POST" })
   .validator(
     z.object({
@@ -379,29 +391,28 @@ export const threadAction = createServerFn({ method: "POST" })
       eq(schema.threads.mailboxId, data.mailboxId),
       inArray(schema.threads.id, data.threadIds),
     )
-    // Threads that only hold an unsent draft stay in "drafts"; no other folder lists them.
-    const setFolder = (folder: (typeof FOLDERS)[number]) =>
-      db.update(schema.threads).set({ folder }).where(and(scope, gt(schema.threads.messageCount, 0)))
     const drafts = { userId: user.id, mailboxId: data.mailboxId, threadIds: data.threadIds }
     let discardedDraftIds: string[] = []
+    let move: ThreadMove | null = null
+
+    const to = MOVES[data.action]
+    if (to) {
+      // Threads that only hold an unsent draft stay in "drafts"; no other folder lists them.
+      const movable = and(scope, gt(schema.threads.messageCount, 0), ne(schema.threads.folder, to))
+      const from = await db
+        .select({ threadId: schema.threads.id, folder: schema.threads.folder })
+        .from(schema.threads)
+        .where(movable)
+      await db.update(schema.threads).set({ folder: to }).where(movable)
+      if (from.length > 0) move = { to, from }
+    }
 
     switch (data.action) {
-      case "archive":
-        await setFolder("archive")
-        break
-      case "inbox":
-      case "not_spam":
-        await setFolder("inbox")
-        break
       case "trash":
-        await setFolder("trash")
         discardedDraftIds = await discardDraftsInThreads({ ...drafts, unsentOnly: true })
         break
       case "discard_drafts":
         discardedDraftIds = await discardDraftsInThreads(drafts)
-        break
-      case "spam":
-        await setFolder("spam")
         break
       case "star":
       case "unstar":
@@ -450,5 +461,42 @@ export const threadAction = createServerFn({ method: "POST" })
         threadIds: data.threadIds,
       })
     }
-    return { ok: true, discardedDraftIds }
+    return { ok: true, discardedDraftIds, move }
+  })
+
+/** Undoes a move. Conversations that have moved again since then are left where they are. */
+export const undoThreadMove = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      mailboxId: z.string(),
+      to: z.enum(FOLDERS),
+      from: z.array(z.object({ threadId: z.string(), folder: z.enum(FOLDERS) })).min(1).max(200),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    await requireMailbox(user.id, data.mailboxId)
+    const db = getDb()
+    for (const folder of new Set(data.from.map((f) => f.folder))) {
+      await db
+        .update(schema.threads)
+        .set({ folder })
+        .where(
+          and(
+            eq(schema.threads.mailboxId, data.mailboxId),
+            eq(schema.threads.folder, data.to),
+            gt(schema.threads.messageCount, 0),
+            inArray(
+              schema.threads.id,
+              data.from.filter((f) => f.folder === folder).map((f) => f.threadId),
+            ),
+          ),
+        )
+    }
+    await notifyMailbox(data.mailboxId, {
+      type: "thread.updated",
+      mailboxId: data.mailboxId,
+      threadIds: data.from.map((f) => f.threadId),
+    })
+    return { ok: true }
   })

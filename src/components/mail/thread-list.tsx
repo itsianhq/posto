@@ -46,6 +46,7 @@ import { AssignMenu } from "@/components/mail/assign-menu"
 import { LabelChip, LabelDot, LabelPicker } from "@/components/mail/labels"
 import { useMailbox, useOpenHelp, useThreadOrder } from "@/components/mail/mail-context"
 import { presenceSentence, usePresenceByThread } from "@/components/mail/presence"
+import { toastMove } from "@/components/mail/undo-move"
 import { VIEW_META } from "@/components/mail/views"
 import { useShortcuts } from "@/hooks/use-shortcuts"
 import { formatListDate, initials } from "@/lib/format"
@@ -149,7 +150,8 @@ export function ThreadList({
     const ids = [...selected]
     if (ids.length === 0) return
     try {
-      await threadAction({ data: { mailboxId, threadIds: ids, action } })
+      const { move } = await threadAction({ data: { mailboxId, threadIds: ids, action } })
+      const removed = older.filter((t) => ids.includes(t.id))
       setSelected(new Set())
       setOlder((o) => {
         const patch = OLDER_PATCH[action]
@@ -158,7 +160,18 @@ export function ThreadList({
           : o.filter((t) => !ids.includes(t.id))
       })
       await router.invalidate()
-      toast(`${ids.length} conversation${ids.length > 1 ? "s" : ""} ${label}`)
+      toastMove(`${ids.length} conversation${ids.length > 1 ? "s" : ""} ${label}`, {
+        mailboxId,
+        move,
+        onUndone: async () => {
+          // Older pages aren't refetched, so put their rows back by hand.
+          setOlder((o) => {
+            const missing = removed.filter((t) => !o.some((x) => x.id === t.id))
+            return [...o, ...missing].sort((a, b) => b.lastMessageAt - a.lastMessageAt)
+          })
+          await router.invalidate()
+        },
+      })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))
     }

@@ -97,6 +97,14 @@ export function Composer({ draft, variant, sendable, onClose, onUndone }: Compos
     autofocus: draft.mode !== "new",
   })
 
+  // A reply opens below the conversation, so bring all of it into view, Send button included.
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (variant !== "inline" || !editor) return
+    const frame = requestAnimationFrame(() => root.current?.scrollIntoView({ block: "nearest" }))
+    return () => cancelAnimationFrame(frame)
+  }, [variant, editor])
+
   async function upload(files: FileList | File[]) {
     for (const file of Array.from(files)) {
       const tempId = `tmp-${crypto.randomUUID()}`
@@ -177,10 +185,11 @@ export function Composer({ draft, variant, sendable, onClose, onUndone }: Compos
 
   return (
     <div
+      ref={root}
       data-shortcuts="off"
       className={cn(
         "relative flex min-h-0 flex-col bg-card",
-        variant === "inline" ? "rounded-lg border" : "h-full",
+        variant === "inline" ? "scroll-my-4 rounded-lg border" : "h-full",
         dragging && "ring-2 ring-primary",
       )}
       onDragOver={(e) => {
@@ -274,7 +283,13 @@ export function Composer({ draft, variant, sendable, onClose, onUndone }: Compos
         </ul>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 border-t px-2 py-1.5">
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-2 border-t px-2 py-1.5",
+          // Keeps Send reachable while a long reply is scrolled.
+          variant === "inline" && "sticky bottom-0 rounded-b-lg bg-card",
+        )}
+      >
         <Button size="lg" onClick={() => void send()} disabled={sending}>
           {sending ? <Spinner data-icon="inline-start" /> : <PaperPlaneRightIcon data-icon="inline-start" />}
           Send

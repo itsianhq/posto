@@ -41,24 +41,32 @@ export function signatureHtml(signature: string | null | undefined) {
   return `<p></p><p>-- </p>${signature}`
 }
 
-async function sourceBodyHtml(source: typeof schema.messages.$inferSelect) {
-  const html = source.htmlBody ?? (source.htmlBlobKey ? await getBlobText(source.htmlBlobKey) : null)
+export async function rawHtmlBody(source: typeof schema.messages.$inferSelect) {
+  return source.htmlBody ?? (source.htmlBlobKey ? await getBlobText(source.htmlBlobKey) : null)
+}
+
+async function sourceBodyHtml(source: typeof schema.messages.$inferSelect, embeddedCids: Set<string>) {
+  const html = await rawHtmlBody(source)
   if (html) {
-    const { html: clean } = await sanitizeEmailHtml(html, () => null)
+    const { html: clean } = await sanitizeEmailHtml(html, (cid) => (embeddedCids.has(cid) ? `cid:${cid}` : null))
     return clean.replace(/<\/?(html|head|body)[^>]*>/gi, "")
   }
   const text = source.textBody ?? (source.textBlobKey ? await getBlobText(source.textBlobKey) : "") ?? ""
   return `<div style="white-space:pre-wrap">${escapeHtml(text)}</div>`
 }
 
-/** The quoted original appended to a reply or forward when it is sent. */
+/**
+ * The quoted original appended to a reply or forward when it is sent. Images it shows
+ * inline survive only if their Content-ID is in `embeddedCids`, i.e. attached to the draft.
+ */
 export async function buildQuote(
   mode: "reply" | "reply_all" | "forward",
   source: typeof schema.messages.$inferSelect,
+  embeddedCids = new Set<string>(),
 ) {
   const from = JSON.parse(source.fromJson) as EmailAddress
   const date = (source.sentAt ?? source.receivedAt ?? source.createdAt).toUTCString()
-  const body = await sourceBodyHtml(source)
+  const body = await sourceBodyHtml(source, embeddedCids)
 
   if (mode === "forward") {
     const to = (JSON.parse(source.toJson) as EmailAddress[]).map(addressLabel).join(", ")

@@ -3,6 +3,11 @@ const REMOVE =
 const URL_ATTRS = new Set(["href", "src", "xlink:href", "action", "formaction", "poster", "background"])
 const DANGEROUS_URL = /^\s*(javascript|vbscript|data:(?!image\/(png|gif|jpe?g|webp);))/i
 
+/** Content-IDs the HTML shows as images (`cid:` URLs), without angle brackets. */
+export function referencedCids(html: string | null | undefined) {
+  return new Set([...(html ?? "").matchAll(/cid:([^"'\s)>]+)/gi)].map((m) => m[1].replace(/^<|>$/g, "")))
+}
+
 /**
  * Server-side pass over untrusted email HTML. The client still renders it in a
  * sandboxed iframe with a CSP, so this is one of two layers, not the only one.

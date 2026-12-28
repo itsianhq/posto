@@ -15,8 +15,10 @@ import {
   isEmail,
   mailboxAddress,
   prefixSubject,
+  rawHtmlBody,
   signatureHtml,
 } from "@/server/mail/compose"
+import { referencedCids } from "@/server/mail/render"
 import { htmlToText, makeSnippet, normalizeSubject } from "@/server/mail/text"
 import { mergeParticipants } from "@/server/mail/threading"
 import { notifyMailbox } from "@/server/realtime/notify"
@@ -61,7 +63,7 @@ async function toView(draft: typeof schema.messages.$inferSelect): Promise<Draft
     bcc: JSON.parse(draft.bccJson),
     subject: draft.subject,
     html: draft.htmlBody ?? "",
-    attachments: atts.map((a) => ({ id: a.id, filename: a.filename, size: a.size, mime: a.mime })),
+    attachments: atts.filter((a) => !a.inline).map((a) => ({ id: a.id, filename: a.filename, size: a.size, mime: a.mime })),
     updatedAt: draft.updatedAt.getTime(),
   }
 }
@@ -123,13 +125,16 @@ export const createDraft = createServerFn({ method: "POST" })
       if (data.mode === "forward") {
         subject = prefixSubject("Fwd", source.subject)
         const atts = await db.query.attachments.findMany({ where: eq(schema.attachments.messageId, source.id) })
-        for (const a of atts.filter((x) => !x.inline || !x.contentId)) {
+        // Images shown inside the original stay embedded; everything else is a normal attachment.
+        const shown = referencedCids(await rawHtmlBody(source))
+        for (const a of atts) {
+          const embedded = a.contentId !== null && shown.has(a.contentId)
           const obj = await getBlob(a.blobKey)
           if (!obj) continue
           const id = crypto.randomUUID()
           const key = blobKeys.attachment(draftId, id)
           await putBlob(key, await obj.arrayBuffer(), a.mime)
-          copies.push({ id, messageId: draftId, filename: a.filename, mime: a.mime, size: a.size, blobKey: key })
+          copies.push({ id, messageId: draftId, filename: a.filename, mime: a.mime, size: a.size, blobKey: key, inline: embedded, contentId: embedded ? a.contentId : null })
         }
       } else {
         subject = prefixSubject("Re", source.subject)
@@ -273,7 +278,8 @@ export const sendDraft = createServerFn({ method: "POST" })
     let html = draft.htmlBody ?? ""
     if (draft.sourceMessageId && draft.composeMode && draft.composeMode !== "new") {
       const source = await db.query.messages.findFirst({ where: eq(schema.messages.id, draft.sourceMessageId) })
-      if (source) html += await buildQuote(draft.composeMode, source)
+      const embedded = new Set(atts.flatMap((a) => (a.inline && a.contentId ? [a.contentId] : [])))
+      if (source) html += await buildQuote(draft.composeMode, source, embedded)
     }
     const text = htmlToText(html).replace(/\n{3,}/g, "\n\n").trim()
     const size = new TextEncoder().encode(html).length * 2 + atts.reduce((n, a) => n + Math.ceil(a.size * 1.37), 0)
@@ -308,7 +314,7 @@ export const sendDraft = createServerFn({ method: "POST" })
           messageCount: sql`${schema.threads.messageCount} + 1`,
           lastMessageAt: now,
           participantsJson: mergeParticipants(thread.participantsJson, participants),
-          hasAttachments: thread.hasAttachments || atts.length > 0,
+          hasAttachments: thread.hasAttachments || atts.some((a) => !a.inline),
           folder: thread.messageCount === 0 || thread.folder === "drafts" ? "sent" : thread.folder,
         })
         .where(eq(schema.threads.id, thread.id)),

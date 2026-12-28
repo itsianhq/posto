@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { readAuthResults } from "@/server/mail/auth-results"
 import { routingLocalPart, splitAddress, flattenAddresses } from "@/server/mail/address"
 import { makeSnippet, normalizeSubject, parseReferences } from "@/server/mail/text"
+import { referencedCids } from "@/server/mail/render"
 import { buildFtsQuery, toFtsQuery } from "@/server/mail/search"
 
 const header = (value: string) => ({ key: "authentication-results", originalKey: "Authentication-Results", value })
@@ -81,5 +82,16 @@ describe("buildFtsQuery", () => {
 
   it("returns null when nothing is searchable", () => {
     expect(buildFtsQuery({ text: ["!!"], from: ["@@"], to: [], subject: [] })).toBeNull()
+  })
+})
+
+describe("referencedCids", () => {
+  it("finds images shown inside the message", () => {
+    const html = `<img src="cid:logo@x"><img src='CID:photo.1'><div style="background:url(cid:bg)"></div>`
+    expect([...referencedCids(html)]).toEqual(["logo@x", "photo.1", "bg"])
+  })
+
+  it("handles messages without HTML", () => {
+    expect(referencedCids(null).size).toBe(0)
   })
 })

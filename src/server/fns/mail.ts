@@ -5,7 +5,7 @@ import { getBlobText } from "@/server/blobs"
 import { getDb, schema } from "@/server/db/client"
 import { requireMailbox, requireThread, requireUser } from "@/server/mail/access"
 import type { EmailAddress } from "@/server/mail/address"
-import { sanitizeEmailHtml } from "@/server/mail/render"
+import { referencedCids, sanitizeEmailHtml } from "@/server/mail/render"
 import { searchConditions, viewCondition } from "@/server/mail/thread-filters"
 import { deleteThreadsForever } from "@/server/mail/delete"
 import { discardDraftsInThreads } from "@/server/mail/drafts"
@@ -253,9 +253,7 @@ export const getThread = createServerFn({ method: "GET" })
             return att ? `/api/attachments/${att.id}` : null
           })
         : null
-      const referencedCids = new Set(
-        [...(rawHtml?.matchAll(/cid:([^"'\s)>]+)/gi) ?? [])].map((x) => x[1]!.replace(/^<|>$/g, "")),
-      )
+      const shown = referencedCids(rawHtml)
       views.push({
         id: m.id,
         direction: m.direction,
@@ -271,7 +269,7 @@ export const getThread = createServerFn({ method: "GET" })
         html: rendered?.html ?? null,
         hasRemoteImages: rendered?.hasRemoteImages ?? false,
         attachments: mine
-          .filter((a) => !(a.contentId && referencedCids.has(a.contentId)))
+          .filter((a) => !(a.contentId && shown.has(a.contentId)))
           .map((a) => ({ id: a.id, filename: a.filename, mime: a.mime, size: a.size, inline: a.inline })),
         auth: { spf: m.authSpf, dkim: m.authDkim, dmarc: m.authDmarc },
         deliveryStatus: m.deliveryStatus,

@@ -1,4 +1,5 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router"
+import { RouteError } from "@/components/route-error"
 import { routeTree } from "./routeTree.gen"
 
 export function getRouter() {
@@ -8,6 +9,8 @@ export function getRouter() {
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
+    // Every route gets its own boundary, so a failed conversation leaves the list and sidebar up.
+    defaultErrorComponent: RouteError,
   })
 
   return router

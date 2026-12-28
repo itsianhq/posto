@@ -1,4 +1,5 @@
-import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
+import { HeadContent, Link, Scripts, createRootRoute } from "@tanstack/react-router"
+import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/toast"
 import { getBootState } from "@/server/fns/setup"
 
@@ -20,6 +21,9 @@ export const Route = createRootRoute({
       <p className="text-sm text-muted-foreground">
         The page you're looking for doesn't exist.
       </p>
+      <Button className="mt-2 self-start" render={<Link to="/" />}>
+        Go to mail
+      </Button>
     </main>
   ),
   shellComponent: RootDocument,

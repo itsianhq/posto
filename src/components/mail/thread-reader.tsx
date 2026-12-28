@@ -55,7 +55,7 @@ type TimelineItem =
 export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mailboxId: string; view: View }) {
   const router = useRouter()
   const navigate = useNavigate()
-  const { q } = useSearch({ strict: false })
+  const { q, compose } = useSearch({ strict: false })
   const { user, mailbox } = useMailbox(mailboxId)
   const order = useThreadOrder()
   const confirm = useConfirm()
@@ -68,7 +68,9 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
   const [noting, setNoting] = useState(false)
   const [labelsOpen, setLabelsOpen] = useState(false)
   const [assignOpen, setAssignOpen] = useState(false)
-  const existingDraftId = data.draftIds[0]
+  // A draft that's open in the floating composer is edited there, not here as well.
+  const existingDraftId = data.draftIds.find((id) => id !== compose)
+  const inComposer = Boolean(compose && data.draftIds.includes(compose))
 
   // How many messages there were when this reply started, to spot ones that arrive meanwhile.
   const [baseline, setBaseline] = useState<number | null>(null)
@@ -93,7 +95,9 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
   useEffect(() => {
     if (!existingDraftId || draft) return
     let cancelled = false
-    void getDraft({ data: { draftId: existingDraftId } }).then((d) => !cancelled && setDraft(d))
+    getDraft({ data: { draftId: existingDraftId } })
+      .then((d) => !cancelled && setDraft(d))
+      .catch(() => {}) // Sent or discarded a moment ago.
     return () => {
       cancelled = true
     }
@@ -130,10 +134,17 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
 
   async function act(action: ThreadAction, label: string, leave: "advance" | "list" | false) {
     try {
-      const { move } = await threadAction({ data: { mailboxId, threadIds: [thread.id], action } })
+      const { move, discardedDraftIds } = await threadAction({ data: { mailboxId, threadIds: [thread.id], action } })
       toastMove(label, { mailboxId, move, onUndone: () => router.invalidate() })
       if (leave === "advance") await advance()
       else if (leave === "list") await toList()
+      if (compose && discardedDraftIds.includes(compose)) {
+        await navigate({
+          to: ".",
+          search: (prev: Record<string, unknown>) => ({ ...prev, compose: undefined }),
+          replace: true,
+        })
+      }
       await router.invalidate()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))
@@ -362,6 +373,10 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
               </span>
               {presence}. {draft ? "Check with them before you send." : "You may want to wait before replying."}
             </div>
+          )}
+
+          {inComposer && !draft && (
+            <p className="text-sm text-muted-foreground">You're writing this draft in the message window.</p>
           )}
 
           {noting && <NoteComposer threadId={thread.id} onDone={() => setNoting(false)} />}

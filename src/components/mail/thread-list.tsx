@@ -150,7 +150,8 @@ export function ThreadList({
     const ids = [...selected]
     if (ids.length === 0) return
     try {
-      const { move } = await threadAction({ data: { mailboxId, threadIds: ids, action } })
+      const { move, discardedDraftIds } = await threadAction({ data: { mailboxId, threadIds: ids, action } })
+      if (compose && discardedDraftIds.includes(compose)) await closeComposer()
       const removed = older.filter((t) => ids.includes(t.id))
       setSelected(new Set())
       setOlder((o) => {
@@ -176,6 +177,9 @@ export function ThreadList({
       toast.error(err instanceof Error ? err.message : String(err))
     }
   }
+
+  const closeComposer = () =>
+    navigate({ to: ".", search: (prev: Record<string, unknown>) => ({ ...prev, compose: undefined }), replace: true })
 
   async function deleteForever() {
     const n = selected.size
@@ -203,9 +207,10 @@ export function ThreadList({
       setSelected(new Set())
       setOlder((o) => o.filter((t) => !ids.includes(t.id)))
       // Close the draft if it's the one open in the reader or the composer.
-      if ((params.threadId && ids.includes(params.threadId)) || (compose && discardedDraftIds.includes(compose))) {
+      if (params.threadId && ids.includes(params.threadId)) {
         await navigate({ to: "/mail/$mailboxId/$view", params: { mailboxId, view }, search: { q } })
       }
+      if (compose && discardedDraftIds.includes(compose)) await closeComposer()
       await router.invalidate()
       const n = discardedDraftIds.length
       toast(`${n} draft${n === 1 ? "" : "s"} discarded`)

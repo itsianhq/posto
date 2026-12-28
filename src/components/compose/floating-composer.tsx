@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { Composer, type ComposerHandle } from "@/components/compose/composer"
-import type { View } from "@/lib/mail-views"
 import { getDraft, listSendableMailboxes, prepareDraft, type DraftView } from "@/server/fns/compose"
 
 type Sendable = Awaited<ReturnType<typeof listSendableMailboxes>>
@@ -17,7 +16,7 @@ function loadDraft(compose: string, mailboxId: string) {
     : getDraft({ data: { draftId: compose } })
 }
 
-export function FloatingComposer({ compose, mailboxId, view }: { compose: string; mailboxId: string; view: View }) {
+export function FloatingComposer({ compose, mailboxId }: { compose: string; mailboxId: string }) {
   const navigate = useNavigate()
   const router = useRouter()
   const [draft, setDraft] = useState<DraftView | null>(null)
@@ -26,8 +25,7 @@ export function FloatingComposer({ compose, mailboxId, view }: { compose: string
 
   const setParam = (value: string | undefined) =>
     navigate({
-      to: "/mail/$mailboxId/$view",
-      params: { mailboxId, view },
+      to: ".",
       search: (prev: Record<string, unknown>) => ({ ...prev, compose: value }),
       replace: true,
     })
@@ -61,7 +59,7 @@ export function FloatingComposer({ compose, mailboxId, view }: { compose: string
   }, [compose])
 
   const composer = useRef<ComposerHandle>(null)
-  const dismiss = () => void setParam(undefined)
+  const dismiss = () => void setParam(undefined).then(() => router.invalidate())
 
   async function close() {
     const result = await composer.current?.flush()
@@ -107,10 +105,15 @@ export function FloatingComposer({ compose, mailboxId, view }: { compose: string
             onSaved={(id) => void setParam(id).then(() => router.invalidate())}
             onClose={dismiss}
             onUndone={(r) => {
+              // Reopen it wherever the person is now, unless they left mail.
+              if (router.state.location.pathname.startsWith("/mail/")) {
+                void setParam(r.draftId)
+                return
+              }
               void navigate({
                 to: "/mail/$mailboxId/$view",
-                params: { mailboxId: r.mailboxId, view },
-                search: (prev: Record<string, unknown>) => ({ ...prev, compose: r.draftId }),
+                params: { mailboxId: r.mailboxId, view: "drafts" },
+                search: { compose: r.draftId },
               })
             }}
           />

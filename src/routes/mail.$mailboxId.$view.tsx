@@ -1,4 +1,4 @@
-import { Outlet, createFileRoute, notFound, useMatchRoute } from "@tanstack/react-router"
+import { Outlet, createFileRoute, notFound, retainSearchParams, useMatchRoute } from "@tanstack/react-router"
 import { z } from "zod"
 import { cn } from "cn"
 import { ThreadList } from "@/components/mail/thread-list"
@@ -15,6 +15,8 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/mail/$mailboxId/$view")({
   validateSearch: searchSchema,
+  // The open message stays open while the person reads and moves around their mail.
+  search: { middlewares: [retainSearchParams(["compose"])] },
   params: {
     parse: (p) => ({ mailboxId: p.mailboxId, view: p.view as View }),
     stringify: (p) => ({ mailboxId: p.mailboxId, view: p.view }),
@@ -51,7 +53,7 @@ function MailboxView() {
           <div className={cn("min-h-0 min-w-0 flex-1", !threadOpen && "hidden md:block")}>
             <Outlet />
           </div>
-          {compose && <FloatingComposer compose={compose} mailboxId={mailboxId} view={view} />}
+          {compose && <FloatingComposer compose={compose} mailboxId={mailboxId} />}
         </div>
       </ThreadOrderProvider>
     </PresenceProvider>

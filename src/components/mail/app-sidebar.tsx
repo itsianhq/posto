@@ -66,8 +66,7 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
             size="lg"
             render={
               <Link
-                to="/mail/$mailboxId/$view"
-                params={{ mailboxId: current.id, view: params.view ?? "inbox" }}
+                to="."
                 search={(prev: Record<string, unknown>) => ({ ...prev, compose: "new" })}
               />
             }

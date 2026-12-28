@@ -61,8 +61,7 @@ function MailLayout() {
     c: () => {
       if (!current) return false
       void navigate({
-        to: "/mail/$mailboxId/$view",
-        params: { mailboxId: current.id, view: params.view ?? "inbox" },
+        to: ".",
         search: (prev: Record<string, unknown>) => ({ ...prev, compose: "new" }),
       })
     },

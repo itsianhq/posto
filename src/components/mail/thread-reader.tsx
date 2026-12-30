@@ -33,7 +33,8 @@ import { useShortcuts } from "@/hooks/use-shortcuts"
 import { getDraft, prepareDraft, type DraftView } from "@/server/fns/compose"
 import { setThreadLabels } from "@/server/fns/labels"
 import { assignThreads } from "@/server/fns/team"
-import { displayName, formatBytes, formatFullDate, formatListDate, initials } from "@/lib/format"
+import { displayName, formatBytes, initials } from "@/lib/format"
+import { LocalTime } from "@/components/local-time"
 import { searchToken } from "@/lib/search-query"
 import {
   markThreadRead,
@@ -724,15 +725,9 @@ function MessageCard({
               {open && m.from.name && (
                 <span className="truncate text-xs max-md:hidden text-muted-foreground">&lt;{m.from.address}&gt;</span>
               )}
-              <span
-                suppressHydrationWarning
-                className="ml-auto shrink-0 text-xs text-muted-foreground"
-                title={formatFullDate(m.date)}
-              >
-                <span suppressHydrationWarning className={cn(open && "max-md:hidden")}>
-                  {open ? formatFullDate(m.date) : formatListDate(m.date)}
-                </span>
-                {open && <span suppressHydrationWarning className="md:hidden">{formatListDate(m.date)}</span>}
+              <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                <LocalTime ms={m.date} format={open ? "full" : "list"} className={cn(open && "max-md:hidden")} />
+                {open && <LocalTime ms={m.date} className="md:hidden" />}
               </span>
             </span>
             <span className="truncate text-xs text-muted-foreground max-md:text-sm">
@@ -752,8 +747,8 @@ function MessageCard({
       {open && (
         <div className="flex flex-col gap-3 px-3 pb-3 max-md:px-4 max-md:pb-5">
           {/* The full date and address don't fit next to the name on a phone. */}
-          <p suppressHydrationWarning className="-mt-1 text-xs text-muted-foreground md:hidden">
-            {m.from.address} · {formatFullDate(m.date)}
+          <p className="-mt-1 text-xs text-muted-foreground md:hidden">
+            {m.from.address} · <LocalTime ms={m.date} format="full" />
           </p>
           {suspicious && (
             <Alert variant="destructive">

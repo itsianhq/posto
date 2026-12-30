@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { PageHeader } from "@/components/admin/page-header"
-import { formatFullDate } from "@/lib/format"
+import { LocalTime } from "@/components/local-time"
 import { listAudit } from "@/server/fns/admin"
 
 export const Route = createFileRoute("/admin/audit")({
@@ -47,8 +47,8 @@ function AuditPage() {
             <span className="text-[0.9375rem] [overflow-wrap:anywhere]">
               {LABELS[e.action] ?? e.action} <span className="text-muted-foreground">{e.target}</span>
             </span>
-            <span className="text-sm text-muted-foreground" suppressHydrationWarning>
-              {e.userName ?? "Deleted user"} · {formatFullDate(e.at)}
+            <span className="text-sm text-muted-foreground">
+              {e.userName ?? "Deleted user"} · <LocalTime ms={e.at} format="full" />
             </span>
           </li>
         ))}
@@ -66,8 +66,8 @@ function AuditPage() {
           <TableBody>
             {entries.map((e) => (
               <TableRow key={e.id}>
-                <TableCell className="text-xs whitespace-nowrap text-muted-foreground" suppressHydrationWarning>
-                  {formatFullDate(e.at)}
+                <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
+                  <LocalTime ms={e.at} format="full" />
                 </TableCell>
                 <TableCell className="text-sm">{e.userName ?? "Deleted user"}</TableCell>
                 <TableCell className="text-sm">

@@ -13,7 +13,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { errorText } from "@/components/admin/page-header"
-import { formatFullDate, formatListDate, initials } from "@/lib/format"
+import { LocalTime } from "@/components/local-time"
+import { initials } from "@/lib/format"
 import type { NoteView } from "@/server/fns/mail"
 import { addNote, deleteNote } from "@/server/fns/team"
 
@@ -35,13 +36,7 @@ export function NoteCard({ note }: { note: NoteView }) {
               <HugeiconsIcon icon={StickyNote01Icon} strokeWidth={2} className="size-3" />
               Internal note
             </span>
-            <span
-              suppressHydrationWarning
-              className="ml-auto shrink-0 text-xs text-muted-foreground"
-              title={formatFullDate(note.date)}
-            >
-              {formatListDate(note.date)}
-            </span>
+            <LocalTime ms={note.date} className="ml-auto shrink-0 text-xs text-muted-foreground" />
           </div>
           <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{note.body}</p>
         </div>

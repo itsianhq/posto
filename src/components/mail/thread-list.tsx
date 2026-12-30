@@ -39,7 +39,8 @@ import { VIEW_META } from "@/components/mail/views"
 import { isMobileNow, useIsMobile } from "@/hooks/use-mobile"
 import { useRowGestures } from "@/hooks/use-row-gestures"
 import { useShortcuts } from "@/hooks/use-shortcuts"
-import { formatListDate, initials } from "@/lib/format"
+import { LocalTime } from "@/components/local-time"
+import { initials } from "@/lib/format"
 import { addSearchToken, searchToken, soleLabel } from "@/lib/search-query"
 import type { PresenceEntry } from "@/server/realtime/mailbox-presence"
 import { setThreadLabels } from "@/server/fns/labels"
@@ -795,15 +796,13 @@ function ThreadRow({
                   <span className="max-w-16 truncate">{people.map((p) => p.name.split(" ")[0]).join(", ")}</span>
                 </span>
               )}
-              <span
-                suppressHydrationWarning
+              <LocalTime
+                ms={t.lastMessageAt}
                 className={cn(
                   "shrink-0 text-xs max-md:text-[0.8125rem]",
                   unread ? "font-medium text-primary" : "text-muted-foreground",
                 )}
-              >
-                {formatListDate(t.lastMessageAt)}
-              </span>
+              />
             </span>
             <span
               className={cn(

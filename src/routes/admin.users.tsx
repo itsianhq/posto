@@ -53,7 +53,7 @@ import {
 } from "@/components/ui/table"
 import { toast } from "@/components/ui/toast"
 import { PageHeader, errorText } from "@/components/admin/page-header"
-import { formatListDate } from "@/lib/format"
+import { LocalTime } from "@/components/local-time"
 import {
   emailField,
   localPartField,
@@ -231,11 +231,8 @@ function UsersPage() {
                   <TableRow key={i.id}>
                     <TableCell className="font-medium max-md:w-full max-md:max-w-0">
                       <span className="block truncate">{i.email}</span>
-                      <span
-                        className="block truncate text-xs font-normal text-muted-foreground md:hidden"
-                        suppressHydrationWarning
-                      >
-                        {`${i.role === "admin" ? "Admin" : "Member"} · Expires ${formatListDate(i.expiresAt)}`}
+                      <span className="block truncate text-xs font-normal text-muted-foreground md:hidden">
+                        {i.role === "admin" ? "Admin" : "Member"} · Expires <LocalTime ms={i.expiresAt} />
                       </span>
                     </TableCell>
                     <TableCell className="max-md:hidden">
@@ -243,11 +240,8 @@ function UsersPage() {
                         {i.role === "admin" ? "Admin" : "Member"}
                       </Badge>
                     </TableCell>
-                    <TableCell
-                      className="text-xs text-muted-foreground max-md:hidden"
-                      suppressHydrationWarning
-                    >
-                      Expires {formatListDate(i.expiresAt)}
+                    <TableCell className="text-xs text-muted-foreground max-md:hidden">
+                      Expires <LocalTime ms={i.expiresAt} />
                     </TableCell>
                     <TableCell className="w-24 text-right">
                       <Button

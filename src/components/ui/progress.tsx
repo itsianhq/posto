@@ -1,5 +1,3 @@
-"use client"
-
 import * as React from "react"
 import {
   ProgressIndicator as ProgressIndicatorPrimitive,
@@ -40,7 +38,7 @@ function ProgressTrack({
   return (
     <ProgressTrackPrimitive
       className={cn(
-        "relative flex h-1 w-full items-center overflow-x-hidden rounded-md bg-muted",
+        "relative flex h-2 w-full items-center overflow-x-hidden rounded-2xl bg-muted",
         className
       )}
       data-slot="progress-track"
@@ -67,7 +65,7 @@ function ProgressLabel({
 }: React.ComponentProps<typeof ProgressLabelPrimitive>) {
   return (
     <ProgressLabelPrimitive
-      className={cn("text-xs/relaxed font-medium", className)}
+      className={cn("text-sm font-medium", className)}
       data-slot="progress-label"
       {...props}
     />
@@ -81,7 +79,7 @@ function ProgressValue({
   return (
     <ProgressValuePrimitive
       className={cn(
-        "ml-auto text-xs/relaxed text-muted-foreground tabular-nums",
+        "ml-auto text-sm text-muted-foreground tabular-nums",
         className
       )}
       data-slot="progress-value"

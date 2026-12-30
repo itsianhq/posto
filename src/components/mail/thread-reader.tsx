@@ -416,6 +416,9 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
               </h1>
               {thread.status === "closed" && <Badge variant="outline">Closed</Badge>}
               {thread.folder === "spam" && <Badge variant="destructive">Spam</Badge>}
+              {thread.labels.map((l) => (
+                <LabelChip key={l.id} label={l} onClick={() => void searchLabel(l.name)} />
+              ))}
             </div>
             {thread.assignee && (
               <button
@@ -428,13 +431,6 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
                 </Avatar>
                 Assigned to {thread.assignee.id === user.id ? "you" : thread.assignee.name}
               </button>
-            )}
-            {thread.labels.length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {thread.labels.map((l) => (
-                  <LabelChip key={l.id} label={l} onClick={() => void searchLabel(l.name)} />
-                ))}
-              </div>
             )}
           </div>
 

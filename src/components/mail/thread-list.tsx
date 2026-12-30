@@ -709,18 +709,34 @@ function ThreadRow({
       <div ref={content} className="relative bg-background">
         <div
           className={cn(
-            "relative flex gap-2 px-3 py-2.5 hover:bg-muted/50 max-md:gap-3 max-md:px-4 max-md:py-3 max-md:active:bg-muted",
+            "relative flex gap-2.5 px-3 py-2.5 hover:bg-muted/50 max-md:gap-3 max-md:px-4 max-md:py-3 max-md:active:bg-muted",
             active && "bg-primary/10 hover:bg-primary/10",
             checked && "bg-primary/5 max-md:bg-primary/10",
             cursor && "ring-2 ring-ring/50 ring-inset",
           )}
         >
-          <Checkbox
-            aria-label={`Select ${t.subject || "conversation"}`}
-            checked={checked}
-            onCheckedChange={onCheck}
-            className="relative z-10 mt-0.5 max-md:hidden"
-          />
+          {/* Initials that turn into the checkbox on hover, focus, or once something is selected. */}
+          <span className="relative z-10 mt-0.5 flex size-8 shrink-0 items-center justify-center max-md:hidden">
+            <Checkbox
+              aria-label={`Select ${t.subject || "conversation"}`}
+              checked={checked}
+              onCheckedChange={onCheck}
+              className={cn(
+                "peer after:-inset-2",
+                !selecting && "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
+              )}
+            />
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground group-hover/row:opacity-0 peer-focus-visible:opacity-0",
+                active && "bg-primary/15 text-primary",
+                selecting && "opacity-0",
+              )}
+            >
+              {initials(t.senders[0] ?? "?")}
+            </span>
+          </span>
           <button
             type="button"
             aria-label={`Select ${t.subject || "conversation"}`}
@@ -747,15 +763,24 @@ function ThreadRow({
           >
             <span className="flex items-center gap-2">
               {unread && <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
-              <span
-                className={cn(
-                  "min-w-0 flex-1 truncate text-sm max-md:text-base",
-                  unread ? "font-semibold" : "text-foreground/80",
-                )}
-              >
-                {senders}
-                {t.messageCount > 1 && (
-                  <span className="ml-1 text-xs font-normal text-muted-foreground">{t.messageCount}</span>
+              {/* Labels follow the name, which gives way when there isn't room for both. */}
+              <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                <span
+                  className={cn(
+                    "min-w-0 truncate text-sm max-md:text-base",
+                    unread ? "font-semibold" : "text-foreground/80",
+                  )}
+                >
+                  {senders}
+                  {t.messageCount > 1 && (
+                    <span className="ml-1 text-xs font-normal text-muted-foreground">{t.messageCount}</span>
+                  )}
+                </span>
+                {t.labels.slice(0, 2).map((l) => (
+                  <LabelChip key={l.id} label={l} className="max-w-20" />
+                ))}
+                {t.labels.length > 2 && (
+                  <span className="shrink-0 text-[0.625rem] text-muted-foreground max-md:text-xs">+{t.labels.length - 2}</span>
                 )}
               </span>
               {people && people.length > 0 && (
@@ -780,22 +805,14 @@ function ThreadRow({
                 {formatListDate(t.lastMessageAt)}
               </span>
             </span>
-            <span className="flex min-w-0 items-center gap-1">
-              {t.labels.slice(0, 3).map((l) => (
-                <LabelChip key={l.id} label={l} />
-              ))}
-              {t.labels.length > 3 && (
-                <span className="text-[0.625rem] text-muted-foreground">+{t.labels.length - 3}</span>
+            <span
+              className={cn(
+                "truncate text-xs max-md:text-[0.9375rem]",
+                unread ? "font-medium" : "text-foreground/80",
               )}
-              <span
-                className={cn(
-                  "min-w-0 truncate text-xs max-md:text-[0.9375rem]",
-                  unread ? "font-medium" : "text-foreground/80",
-                )}
-              >
-                {t.hasDraft && <span className="mr-1 text-destructive">Draft</span>}
-                {t.subject || "(no subject)"}
-              </span>
+            >
+              {t.hasDraft && <span className="mr-1 text-destructive">Draft</span>}
+              {t.subject || "(no subject)"}
             </span>
             <span className="flex items-center gap-1.5">
               <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground max-md:text-sm">{t.snippet}</span>

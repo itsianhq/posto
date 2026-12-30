@@ -8,6 +8,7 @@ export type SettingKey =
   | "setup_completed_at"
   | "account_id"
   | "worker_name"
+  | "push_vapid"
 
 export async function getSetting(
   key: SettingKey,

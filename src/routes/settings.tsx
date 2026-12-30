@@ -20,6 +20,8 @@ import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
+import { NotificationSettings } from "@/components/notifications"
+import { ThemePicker } from "@/components/theme-toggle"
 import { SignatureEditor } from "@/components/compose/signature-editor"
 import { authClient } from "@/lib/auth-client"
 import { nameField, newPasswordField } from "@/lib/form-schemas"
@@ -51,6 +53,20 @@ function SettingsPage() {
         <section className="flex flex-col gap-3">
           <h2 className="text-sm font-medium">Profile</h2>
           <NameForm user={data.user} />
+        </section>
+
+        <Separator />
+
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-medium">Appearance</h2>
+          <ThemePicker />
+        </section>
+
+        <Separator />
+
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-medium">Notifications</h2>
+          <NotificationSettings />
         </section>
 
         <Separator />

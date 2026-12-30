@@ -37,10 +37,12 @@ import {
 import { DeleteLabelDialog, LabelDialog, LabelDot } from "@/components/mail/labels"
 import { MailboxSwitcher } from "@/components/mail/mailbox-switcher"
 import { VIEW_META, VIEW_ORDER } from "@/components/mail/views"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { authClient } from "@/lib/auth-client"
 import { initials } from "@/lib/format"
 import type { LabelInfo } from "@/lib/labels"
 import type { View } from "@/lib/mail-views"
+import { disablePush } from "@/lib/push"
 import { searchToken, soleLabel } from "@/lib/search-query"
 import type { getSidebar } from "@/server/fns/mail"
 
@@ -182,9 +184,9 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
 
       <SidebarFooter>
         <SidebarMenu>
-          <SidebarMenuItem>
+          <SidebarMenuItem className="flex items-center gap-1">
             <DropdownMenu>
-              <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
+              <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="min-w-0 flex-1" />}>
                 <Avatar className="size-7">
                   <AvatarFallback>{initials(data.user.name)}</AvatarFallback>
                 </Avatar>
@@ -210,6 +212,8 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={async () => {
+                    // Mail must stop showing up on a device nobody is signed in on.
+                    await disablePush().catch(() => {})
                     await authClient.signOut()
                     await router.invalidate()
                     await router.navigate({ to: "/login" })
@@ -220,6 +224,7 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <ThemeToggle />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

@@ -367,6 +367,30 @@ export const threadLabels = sqliteTable(
   ],
 )
 
+/**
+ * Browsers that asked for push notifications. Tied to the session, so signing out, changing
+ * the password or disabling the account also stops mail showing up on that device.
+ */
+export const pushSubscriptions = sqliteTable(
+  "push_subscriptions",
+  {
+    endpoint: text("endpoint").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => session.id, { onDelete: "cascade" }),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("push_subscriptions_user_idx").on(t.userId),
+    index("push_subscriptions_session_idx").on(t.sessionId),
+  ],
+)
+
 /** Internal notes on shared-inbox threads. Never emailed. */
 export const notes = sqliteTable(
   "notes",

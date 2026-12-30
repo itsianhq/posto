@@ -7,6 +7,7 @@ import { readAuthResults } from "@/server/mail/auth-results"
 import { htmlToText, makeSnippet, normalizeSubject, parseReferences } from "@/server/mail/text"
 import { findThread, mergeParticipants } from "@/server/mail/threading"
 import { indexMessage } from "@/server/mail/search"
+import { pushToMailbox } from "@/server/push/notify"
 import { notifyMailbox } from "@/server/realtime/notify"
 
 export type InboundJob = {
@@ -199,6 +200,16 @@ export async function ingestInbound(job: InboundJob): Promise<void> {
     snippet,
     spam: isSpam,
   })
+  // Replies to a trashed conversation stay in the trash, so they don't ring anyone either.
+  if (!isSpam && thread?.folder !== "trash" && thread?.folder !== "spam") {
+    // The message is already saved: a push problem must not make the queue retry it.
+    await pushToMailbox(job.mailboxId, {
+      title: from.name || from.address,
+      body: [subject || "(no subject)", snippet].filter(Boolean).join("\n"),
+      url: `/mail/${job.mailboxId}/inbox/${resolvedThreadId}`,
+      tag: resolvedThreadId,
+    }).catch((err) => console.error("push failed", err))
+  }
 }
 
 async function isBlocked(mailboxId: string, address: string, domain: string) {

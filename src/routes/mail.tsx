@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Outlet, createFileRoute, redirect, useNavigate, useParams, useRouter } from "@tanstack/react-router"
 import { ConfirmProvider } from "@/components/confirm"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
@@ -6,9 +6,11 @@ import { toast } from "@/components/ui/toast"
 import { AppSidebar } from "@/components/mail/app-sidebar"
 import { HelpProvider } from "@/components/mail/mail-context"
 import { ShortcutsDialog } from "@/components/mail/shortcuts-dialog"
+import { NotificationsPrompt } from "@/components/notifications"
 import { useRealtime } from "@/hooks/use-realtime"
 import { useShortcuts } from "@/hooks/use-shortcuts"
 import type { View } from "@/lib/mail-views"
+import { syncPush } from "@/lib/push"
 import { getSidebar } from "@/server/fns/mail"
 
 export const Route = createFileRoute("/mail")({
@@ -36,19 +38,29 @@ function MailLayout() {
       toast(event.from, {
         description: `${event.subject || "(no subject)"}${mailbox ? ` · ${mailbox.address}` : ""}`,
       })
-      if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) {
-        new Notification(event.from, { body: event.subject || event.snippet, tag: event.threadId })
-      }
     }
     if (event.type === "thread.assigned") {
       const mailbox = sidebar.mailboxes.find((m) => m.id === event.mailboxId)
       const what = event.count > 1 ? `${event.count} conversations` : `“${event.subject || "(no subject)"}”`
       toast(`${event.by} assigned you ${what}`, { description: mailbox?.displayName })
-      if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) {
-        new Notification(`${event.by} assigned you ${what}`, { tag: `assign:${event.threadIds[0]}` })
-      }
     }
   })
+
+  useEffect(() => {
+    // Re-link this device to the current session, e.g. after signing in again.
+    syncPush().catch((err) => console.error("push sync failed", err))
+  }, [])
+
+  // Phones drop the socket while the app is in the background, so catch up on return.
+  useEffect(() => {
+    let hiddenAt = 0
+    const onChange = () => {
+      if (document.hidden) hiddenAt = Date.now()
+      else if (hiddenAt && Date.now() - hiddenAt > 30_000) void router.invalidate()
+    }
+    document.addEventListener("visibilitychange", onChange)
+    return () => document.removeEventListener("visibilitychange", onChange)
+  }, [router])
 
   const go = (view: View) => () => {
     if (!current) return false
@@ -79,7 +91,10 @@ function MailLayout() {
         <SidebarProvider>
           <AppSidebar teamName={boot.teamName ?? "Posto"} data={sidebar} />
           <SidebarInset className="h-svh min-w-0 overflow-hidden">
-            <Outlet />
+            <NotificationsPrompt />
+            <div className="min-h-0 flex-1">
+              <Outlet />
+            </div>
           </SidebarInset>
         </SidebarProvider>
       </ConfirmProvider>

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { cn } from "cn"
+import { useTheme } from "@/lib/theme"
 
 const BASE_CSS = `
   html,body{margin:0;padding:0;background:#fff;color:#1a1a1a;height:auto}
@@ -10,10 +12,26 @@ const BASE_CSS = `
   a{color:#2563eb}
 `
 
-function buildDoc(html: string, allowRemote: boolean) {
+const DARK_CSS = `
+  :root{color-scheme:dark}
+  html,body{background:transparent;color:#e8eaf0}
+  blockquote{border-left-color:#3f4554;color:#a3a9b8}
+  a{color:#7fb0ff}
+`
+
+/** A white email inside the dark theme reads as a card, so keep its text off the edges. */
+const CARD_CSS = `body{padding:12px}`
+
+/**
+ * Emails that pick their own colors expect a white page, and recoloring them makes text
+ * vanish. Only mail without any color of its own follows the app's dark theme.
+ */
+const hasOwnColors = (html: string) => /bgcolor|background|color\s*[:=]/i.test(html)
+
+function buildDoc(html: string, allowRemote: boolean, themeCss: string) {
   const img = allowRemote ? "'self' data: https: http:" : "'self' data:"
   const csp = `default-src 'none'; img-src ${img}; style-src 'unsafe-inline'; font-src data: ${allowRemote ? "https:" : ""}; media-src 'none'; script-src 'none'; form-action 'none'`
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>${BASE_CSS}</style></head><body>${html}</body></html>`
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>${BASE_CSS}${themeCss}</style></head><body>${html}</body></html>`
 }
 
 /** Below this the text is unreadable, so wider emails scroll sideways instead. */
@@ -40,6 +58,9 @@ export function EmailFrame({ html, allowRemote, title }: { html: string; allowRe
   const ref = useRef<HTMLIFrameElement>(null)
   const observer = useRef<ResizeObserver | null>(null)
   const [height, setHeight] = useState(0)
+  const darkTheme = useTheme().resolved === "dark"
+  const dark = darkTheme && !hasOwnColors(html)
+  const themeCss = dark ? DARK_CSS : darkTheme ? CARD_CSS : ""
 
   const attach = useCallback(() => {
     const doc = ref.current?.contentDocument
@@ -75,17 +96,18 @@ export function EmailFrame({ html, allowRemote, title }: { html: string; allowRe
     // A srcdoc frame can finish loading before React attaches onLoad, e.g. during hydration.
     if (ref.current?.contentDocument?.readyState === "complete") attach()
     return () => observer.current?.disconnect()
-  }, [html, allowRemote, attach])
+  }, [html, allowRemote, themeCss, attach])
 
   return (
     <iframe
       ref={ref}
       title={title}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-      srcDoc={buildDoc(html, allowRemote)}
+      srcDoc={buildDoc(html, allowRemote, themeCss)}
       onLoad={attach}
-      style={{ height }}
-      className="block w-full bg-white"
+      // Matching color schemes let the frame be see-through instead of white.
+      style={{ height, colorScheme: dark ? "dark" : "light" }}
+      className={cn("block w-full", !dark && "bg-white", darkTheme && !dark && "rounded-md")}
     />
   )
 }

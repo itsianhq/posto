@@ -11,6 +11,11 @@ export function base64url(buf: Uint8Array): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 }
 
+export function fromBase64url(s: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"))
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0))
+}
+
 async function hmacKey(secret: string) {
   return crypto.subtle.importKey(
     "raw",

@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 import { getDb, schema } from "@/server/db/client"
 import { AccessError, requireMailbox, requireThread, requireUser } from "@/server/mail/access"
+import { pushToUser } from "@/server/push/notify"
 import { notifyMailbox, notifyUsers } from "@/server/realtime/notify"
 
 export const NOTE_MAX = 5000
@@ -47,6 +48,13 @@ export const assignThreads = createServerFn({ method: "POST" })
         subject: threads[0].subject,
         count: threads.length,
       })
+      const one = threads.length === 1
+      await pushToUser(data.assigneeUserId, {
+        title: one ? `${user.name} assigned you a conversation` : `${user.name} assigned you ${threads.length} conversations`,
+        body: threads[0].subject || "(no subject)",
+        url: one ? `/mail/${data.mailboxId}/assigned/${threads[0].id}` : `/mail/${data.mailboxId}/assigned`,
+        tag: `assign:${threads[0].id}`,
+      }).catch((err) => console.error("push failed", err))
     }
     return { ok: true }
   })

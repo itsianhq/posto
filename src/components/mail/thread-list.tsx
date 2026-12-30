@@ -565,7 +565,7 @@ function ThreadRow({
       id={`thread-row-${t.id}`}
       className={cn(
         "group relative flex gap-2 px-3 py-2.5 hover:bg-muted/50",
-        active && "bg-muted",
+        active && "bg-primary/10 hover:bg-primary/10",
         checked && "bg-primary/5",
         cursor && "ring-2 ring-ring/50 ring-inset",
       )}
@@ -600,7 +600,7 @@ function ThreadRow({
               <span className="max-w-16 truncate">{people.map((p) => p.name.split(" ")[0]).join(", ")}</span>
             </span>
           )}
-          <span suppressHydrationWarning className={cn("shrink-0 text-xs", unread ? "font-medium" : "text-muted-foreground")}>
+          <span suppressHydrationWarning className={cn("shrink-0 text-xs", unread ? "font-medium text-primary" : "text-muted-foreground")}>
             {formatListDate(t.lastMessageAt)}
           </span>
         </span>

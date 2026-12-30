@@ -82,18 +82,18 @@ function MailboxesPage() {
           </Button>
         }
       />
-      <ul className="flex flex-col divide-y rounded-lg border">
+      <ul className="flex flex-col divide-y rounded-2xl border">
         {data.mailboxes.map((m) => {
           const Icon = m.type === "shared" ? UserGroupIcon : UserIcon
           return (
             <li key={m.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-muted">
                 <HugeiconsIcon icon={Icon} strokeWidth={2} className="size-4" />
               </span>
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium">
                   {m.displayName}{" "}
-                  <span className="font-normal text-muted-foreground">
+                  <span className="truncate font-normal text-muted-foreground max-md:block">
                     {m.address}
                   </span>
                 </span>
@@ -408,7 +408,7 @@ function ManageMailboxDialog({
 
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">Members</h3>
-          <ul className="flex flex-col divide-y rounded-md border">
+          <ul className="flex flex-col divide-y rounded-xl border">
             {m.members.map((x) => (
               <li
                 key={x.userId}
@@ -481,7 +481,7 @@ function ManageMailboxDialog({
               {m.aliases.map((a) => (
                 <li
                   key={a.id}
-                  className="flex items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-2 text-xs"
+                  className="flex items-center gap-1 rounded-xl border py-0.5 pr-0.5 pl-2 text-xs"
                 >
                   {a.address}
                   <Button

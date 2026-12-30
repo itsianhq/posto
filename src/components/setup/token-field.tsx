@@ -65,7 +65,7 @@ export function TokenInstructions() {
           and never stores it.
         </li>
       </ol>
-      <details className="rounded-md border px-3 py-2">
+      <details className="rounded-xl border px-3 py-2">
         <summary className="cursor-pointer text-muted-foreground">
           All permissions the token needs
         </summary>

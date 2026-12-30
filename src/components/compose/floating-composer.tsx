@@ -6,7 +6,8 @@ import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import { Composer, type ComposerHandle } from "@/components/compose/composer"
+import { Composer, MOBILE_COMPOSER, type ComposerHandle } from "@/components/compose/composer"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { getDraft, listSendableMailboxes, prepareDraft, type DraftView } from "@/server/fns/compose"
 
 type Sendable = Awaited<ReturnType<typeof listSendableMailboxes>>
@@ -23,6 +24,7 @@ export function FloatingComposer({ compose, mailboxId }: { compose: string; mail
   const [draft, setDraft] = useState<DraftView | null>(null)
   const [sendable, setSendable] = useState<Sendable>([])
   const [minimized, setMinimized] = useState(false)
+  const isMobile = useIsMobile()
 
   const setParam = (value: string | undefined) =>
     navigate({
@@ -79,28 +81,43 @@ export function FloatingComposer({ compose, mailboxId }: { compose: string; mail
     <section
       aria-label="New message"
       className={cn(
-        "fixed z-40 flex flex-col overflow-hidden border bg-card shadow-2xl",
-        "inset-0 md:inset-auto md:right-4 md:bottom-0 md:w-[min(40rem,calc(100vw-2rem))] md:rounded-t-lg",
-        minimized ? "md:h-10" : "md:h-[min(36rem,calc(100vh-4rem))]",
+        "flex flex-col overflow-hidden",
+        isMobile
+          ? MOBILE_COMPOSER
+          : "fixed right-4 bottom-0 z-40 w-[min(40rem,calc(100vw-2rem))] rounded-t-2xl border bg-card shadow-2xl",
+        !isMobile && (minimized ? "h-10" : "h-[min(36rem,calc(100vh-4rem))]"),
       )}
     >
-      <header className="flex h-10 shrink-0 items-center gap-1 border-b bg-muted/50 px-3">
-        <button type="button" className="min-w-0 flex-1 truncate text-left text-sm font-medium" onClick={() => setMinimized((m) => !m)}>
-          New message
-        </button>
-        <Button variant="ghost" size="icon-sm" aria-label={minimized ? "Expand" : "Minimize"} className="hidden md:inline-flex" onClick={() => setMinimized((m) => !m)}>
-          <HugeiconsIcon icon={MinusSignIcon} strokeWidth={2} />
-        </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Close and save draft" onClick={close}>
-          <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
-        </Button>
-      </header>
-      <div className={cn("min-h-0 flex-1", minimized && "md:hidden")}>
+      {!isMobile && (
+        <header className="flex h-10 shrink-0 items-center gap-1 border-b bg-muted/50 px-3">
+          <button
+            type="button"
+            className="min-w-0 flex-1 truncate text-left text-sm font-medium"
+            onClick={() => setMinimized((m) => !m)}
+          >
+            New message
+          </button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={minimized ? "Expand" : "Minimize"}
+            onClick={() => setMinimized((m) => !m)}
+          >
+            <HugeiconsIcon icon={MinusSignIcon} strokeWidth={2} />
+          </Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Close and save draft" onClick={close}>
+            <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
+          </Button>
+        </header>
+      )}
+      <div className={cn("min-h-0 flex-1", minimized && !isMobile && "hidden")}>
         {draft ? (
           <Composer
             key={draft.id}
             draft={draft}
-            variant="floating"
+            variant={isMobile ? "screen" : "floating"}
+            title="New message"
+            onDismiss={close}
             sendable={sendable}
             handle={composer}
             onSaved={(id) => void setParam(id).then(() => router.invalidate())}

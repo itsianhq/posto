@@ -5,8 +5,8 @@ import * as ToastPrimitive from "@ui-sdk/react/toast"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
+import { Alert02Icon, Cancel01Icon, CancelCircleIcon, CheckmarkCircle02Icon, InformationCircleIcon, Loading03Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Cancel01Icon, CheckmarkCircle02Icon, InformationCircleIcon, Alert02Icon, MultiplicationSignCircleIcon, Loading03Icon } from "@hugeicons/core-free-icons"
 
 const toast = ToastPrimitive.toast
 const createToaster = ToastPrimitive.createToaster
@@ -18,7 +18,7 @@ function ToastRegion({
   return (
     <ToastPrimitive.ToastRegion
       className={cn(
-        "pointer-events-none fixed inset-x-4 top-auto bottom-4 z-50 m-0 mx-auto w-auto max-w-sm overflow-visible border-0 bg-transparent p-0 outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
+        "pointer-events-none fixed inset-x-4 top-auto bottom-4 z-50 m-0 mx-auto w-auto max-w-sm overflow-visible border-0 bg-transparent p-0 outline-none max-md:bottom-[calc(env(safe-area-inset-bottom)+var(--keyboard,0px)+4.75rem)] sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
         className
       )}
       {...props}
@@ -122,9 +122,7 @@ function ToastClose({
       )}
       {...props}
     >
-      {children ?? (
-        <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} aria-hidden="true" />
-      )}
+      {children ?? <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} aria-hidden="true" />}
     </ToastPrimitive.ToastClose>
   )
 }
@@ -133,33 +131,23 @@ function ToastIcon({ type }: { type: string | undefined }) {
   let icon: React.ReactNode = null
 
   if (type === "success") {
-    icon = (
-      <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} aria-hidden="true" />
-    )
+    icon = <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} aria-hidden="true" />
   }
 
   if (type === "info") {
-    icon = (
-      <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={2} aria-hidden="true" />
-    )
+    icon = <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={2} aria-hidden="true" />
   }
 
   if (type === "warning") {
-    icon = (
-      <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} aria-hidden="true" />
-    )
+    icon = <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} aria-hidden="true" />
   }
 
   if (type === "error") {
-    icon = (
-      <HugeiconsIcon icon={MultiplicationSignCircleIcon} strokeWidth={2} className="text-destructive" aria-hidden="true" />
-    )
+    icon = <HugeiconsIcon icon={CancelCircleIcon} strokeWidth={2} className="text-destructive" aria-hidden="true" />
   }
 
   if (type === "loading") {
-    icon = (
-      <HugeiconsIcon icon={Loading03Icon} strokeWidth={2} className="animate-spin" aria-hidden="true" />
-    )
+    icon = <HugeiconsIcon icon={Loading03Icon} strokeWidth={2} className="animate-spin" aria-hidden="true" />
   }
 
   if (!icon) {

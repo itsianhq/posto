@@ -23,7 +23,7 @@ export function NoteCard({ note }: { note: NoteView }) {
   const router = useRouter()
   const name = note.author?.name ?? "Former teammate"
   return (
-    <li className="group/note rounded-lg border border-amber-500/30 bg-amber-500/5 dark:bg-amber-500/10">
+    <li className="group/note rounded-2xl border max-md:mx-4 max-md:my-3 border-amber-500/30 bg-amber-500/5 dark:bg-amber-500/10">
       <div className="flex items-start gap-3 p-3">
         <Avatar className="size-8">
           <AvatarFallback className="bg-amber-500/15 text-amber-800 dark:text-amber-200">{initials(name)}</AvatarFallback>
@@ -53,7 +53,7 @@ export function NoteCard({ note }: { note: NoteView }) {
                   variant="ghost"
                   size="icon-sm"
                   aria-label="Delete note"
-                  className="opacity-0 group-hover/note:opacity-100 focus-visible:opacity-100"
+                  className="group-hover/note:opacity-100 focus-visible:opacity-100 md:opacity-0"
                   onClick={async () => {
                     try {
                       await deleteNote({ data: { noteId: note.id } })
@@ -106,7 +106,7 @@ export function NoteComposer({ threadId, onDone }: { threadId: string; onDone: (
     <form
       noValidate
       onSubmit={form.handleSubmit(onSubmit)}
-      className="flex flex-col gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 dark:bg-amber-500/10"
+      className="flex flex-col gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3 dark:bg-amber-500/10"
     >
       <Controller
         name="body"

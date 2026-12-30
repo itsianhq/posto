@@ -1,12 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import {
-  Link,
-  createFileRoute,
-  redirect,
-  useRouter,
-} from "@tanstack/react-router"
-import { ArrowLeft02Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon } from "@hugeicons/react"
+import { createFileRoute, redirect, useRouter } from "@tanstack/react-router"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 import { Button } from "@/components/ui/button"
@@ -18,9 +11,9 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
+import { PageBar } from "@/components/page-bar"
 import { NotificationSettings } from "@/components/notifications"
 import { ThemePicker } from "@/components/theme-toggle"
 import { SignatureEditor } from "@/components/compose/signature-editor"
@@ -40,56 +33,28 @@ function SettingsPage() {
   const data = Route.useLoaderData()
   const router = useRouter()
   return (
-    <div className="min-h-svh bg-background">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-2xl items-center gap-4 px-4 py-3">
-          <Button variant="ghost" size="sm" render={<Link to="/mail" />}>
-            <HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} data-icon="inline-start" />
-            Mail
-          </Button>
-          <span className="text-sm font-semibold">Settings</span>
-        </div>
-      </header>
-      <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-6">
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">Profile</h2>
+    <div className="min-h-svh bg-background max-md:bg-muted/50 dark:max-md:bg-background">
+      <PageBar title="Settings" width="max-w-2xl" />
+      <main className="mx-auto flex max-w-2xl flex-col px-4 py-6 max-md:gap-6 max-md:pt-5 max-md:pb-[calc(env(safe-area-inset-bottom)+2rem)] md:gap-8">
+        <Section title="Profile">
           <NameForm user={data.user} />
-        </section>
-
-        <Separator />
-
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">Appearance</h2>
+        </Section>
+        <Section title="Appearance">
           <ThemePicker />
-        </section>
-
-        <Separator />
-
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">Notifications</h2>
+        </Section>
+        <Section title="Notifications">
           <NotificationSettings />
-        </section>
-
-        <Separator />
-
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">Password</h2>
+        </Section>
+        <Section title="Password">
           <PasswordForm />
-        </section>
-
-        <Separator />
-
-        <section className="flex flex-col gap-4">
-          <div>
-            <h2 className="text-sm font-medium">Signatures</h2>
-            <p className="text-xs text-muted-foreground">
-              Each mailbox has its own signature, shared by everyone who sends
-              from it.
-            </p>
-          </div>
+        </Section>
+        <Section
+          title="Signatures"
+          description="Each mailbox has its own signature, shared by everyone who sends from it."
+        >
           {data.mailboxes.map((m) => (
             <div key={m.id} className="flex flex-col gap-2">
-              <span className="text-sm">
+              <span className="text-sm [overflow-wrap:anywhere]">
                 {m.displayName}{" "}
                 <span className="text-muted-foreground">{m.address}</span>
               </span>
@@ -116,9 +81,38 @@ function SettingsPage() {
               You don't have any mailboxes yet.
             </p>
           )}
-        </section>
+        </Section>
       </main>
     </div>
+  )
+}
+
+/** Divided by lines on a wide screen, and grouped into cards on a phone. */
+function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string
+  description?: string
+  children: React.ReactNode
+}) {
+  return (
+    <section className="flex flex-col gap-3 not-first:md:border-t not-first:md:pt-8">
+      <div className="max-md:px-1">
+        <h2 className="text-sm font-medium max-md:text-base max-md:font-semibold">
+          {title}
+        </h2>
+        {description && (
+          <p className="text-xs text-muted-foreground max-md:text-sm">
+            {description}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-col gap-4 max-md:rounded-3xl max-md:bg-card max-md:p-4 max-md:ring-1 max-md:ring-foreground/5">
+        {children}
+      </div>
+    </section>
   )
 }
 
@@ -271,7 +265,7 @@ function PasswordForm() {
         <Button
           type="submit"
           variant="outline"
-          className="self-start"
+          className="self-start max-md:self-stretch"
           disabled={isSubmitting}
         >
           {isSubmitting && <Spinner data-icon="inline-start" />}

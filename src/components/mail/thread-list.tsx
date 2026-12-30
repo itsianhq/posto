@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router"
-import { ArchiveIcon, Attachment01Icon, Cancel01Icon, Delete02Icon, FilterHorizontalIcon, InboxIcon, Mail01Icon, MailOpen01Icon, PencilEdit01Icon, Search01Icon, StarIcon, Tag01Icon, UserAdd01Icon, ViewIcon } from "@hugeicons/core-free-icons"
+import { ArchiveIcon, Attachment01Icon, Cancel01Icon, Delete02Icon, FilterHorizontalIcon, InboxIcon, Mail01Icon, MailOpen01Icon, PencilEdit01Icon, Search01Icon, StarIcon, Tag01Icon, Tick02Icon, UserAdd01Icon, ViewIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { type IconData } from "@/lib/icons"
 import { cn } from "cn"
@@ -25,16 +25,19 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { AssignMenu } from "@/components/mail/assign-menu"
+import { MailboxButton } from "@/components/mail/mailbox-switcher"
 import { LabelChip, LabelDot, LabelPicker } from "@/components/mail/labels"
-import { useMailbox, useOpenHelp, useThreadOrder } from "@/components/mail/mail-context"
+import { useMailData, useMailbox, useOpenHelp, useThreadOrder } from "@/components/mail/mail-context"
 import { presenceSentence, usePresenceByThread } from "@/components/mail/presence"
+import { PullToRefresh } from "@/components/mail/pull-to-refresh"
 import { toastMove } from "@/components/mail/undo-move"
 import { VIEW_META } from "@/components/mail/views"
+import { isMobileNow, useIsMobile } from "@/hooks/use-mobile"
+import { useRowGestures } from "@/hooks/use-row-gestures"
 import { useShortcuts } from "@/hooks/use-shortcuts"
 import { formatListDate, initials } from "@/lib/format"
 import { addSearchToken, searchToken, soleLabel } from "@/lib/search-query"
@@ -81,6 +84,8 @@ export function ThreadList({
   const params = useParams({ strict: false }) as { threadId?: string }
   const { compose } = useSearch({ strict: false })
   const { user, mailbox } = useMailbox(mailboxId)
+  const { mailboxes } = useMailData()
+  const isMobile = useIsMobile()
   const shared = mailbox?.type === "shared"
   const presence = usePresenceByThread()
   const order = useThreadOrder()
@@ -89,6 +94,7 @@ export function ThreadList({
   const [older, setOlder] = useState<ThreadSummary[]>([])
   const [nextBefore, setNextBefore] = useState(initial.nextBefore)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [cursor, setCursor] = useState<string | null>(null)
   const [labelsOpen, setLabelsOpen] = useState(false)
@@ -124,17 +130,31 @@ export function ThreadList({
   async function loadMore() {
     if (!nextBefore) return
     setLoadingMore(true)
+    setLoadFailed(false)
     try {
       const page = await listThreads({ data: { mailboxId, view, q: q || undefined, before: nextBefore } })
       setOlder((o) => [...o, ...page.threads])
       setNextBefore(page.nextBefore)
+    } catch {
+      setLoadFailed(true)
+      toast.error("Couldn't load older mail. Check your connection and try again.")
     } finally {
       setLoadingMore(false)
     }
   }
 
-  async function bulk(action: ThreadAction, label: string) {
-    const ids = [...selected]
+  // Phones load the next page as its button scrolls into view. After a failure
+  // the button waits for a tap, so a lost connection doesn't retry in a loop.
+  const olderRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = olderRef.current
+    if (!isMobile || !el || loadingMore || loadFailed) return
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && void loadMore())
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [isMobile, nextBefore, loadingMore, loadFailed])
+
+  async function bulk(action: ThreadAction, label: string, ids = [...selected]) {
     if (ids.length === 0) return
     try {
       const { move, discardedDraftIds } = await threadAction({ data: { mailboxId, threadIds: ids, action } })
@@ -168,18 +188,17 @@ export function ThreadList({
   const closeComposer = () =>
     navigate({ to: ".", search: (prev: Record<string, unknown>) => ({ ...prev, compose: undefined }), replace: true })
 
-  async function deleteForever() {
-    const n = selected.size
+  async function deleteForever(ids = [...selected]) {
+    const n = ids.length
     const ok = await confirm({
       title: n === 1 ? "Delete this conversation forever?" : `Delete ${n} conversations forever?`,
       description: "The messages and their attachments are erased for everyone in this mailbox. You can't undo this.",
       action: "Delete forever",
     })
-    if (ok) await bulk("delete_forever", "deleted")
+    if (ok) await bulk("delete_forever", "deleted", ids)
   }
 
-  async function discardDrafts() {
-    const ids = [...selected]
+  async function discardDrafts(ids = [...selected]) {
     if (ids.length === 0) return
     const ok = await confirm({
       title: ids.length === 1 ? "Discard this draft?" : `Discard ${ids.length} drafts?`,
@@ -291,7 +310,10 @@ export function ThreadList({
   useShortcuts(
     {
       e: () => (view === "inbox" ? void bulk("archive", "archived") : false),
-      "#": () => (view === "trash" || view === "spam" ? false : void (listsDrafts ? discardDrafts() : bulk("trash", "moved to trash"))),
+      "#": () =>
+        view === "trash" || view === "spam"
+          ? false
+          : void (listsDrafts ? discardDrafts() : bulk("trash", "moved to trash")),
       "!": () => (view === "spam" || listsDrafts ? false : void bulk("spam", "reported as spam")),
       U: () => void bulk("unread", "marked unread"),
       I: () => void bulk("read", "marked read"),
@@ -311,58 +333,125 @@ export function ThreadList({
   const selectedAssignees = new Set(selectedThreads.map((t) => t.assigneeId))
   const commonAssignee = selectedAssignees.size === 1 ? [...selectedAssignees][0] : undefined
 
+  /** What a swipe does here. Side is the direction the row moves. */
+  const swipeActions = (t: ThreadSummary): SwipeActions => {
+    const ids = [t.id]
+    const left: SwipeActions["left"] =
+      view === "trash" || view === "spam"
+        ? { label: "Delete", icon: Delete02Icon, tone: "destructive", run: () => deleteForever(ids) }
+        : listsDrafts
+          ? { label: "Discard", icon: Delete02Icon, tone: "destructive", run: () => discardDrafts(ids) }
+          : { label: "Trash", icon: Delete02Icon, tone: "destructive", run: () => bulk("trash", "moved to trash", ids) }
+    const right: SwipeActions["right"] =
+      view === "inbox"
+        ? { label: "Archive", icon: ArchiveIcon, tone: "primary", run: () => bulk("archive", "archived", ids) }
+        : view === "trash" || view === "archive"
+          ? { label: "Inbox", icon: InboxIcon, tone: "primary", run: () => bulk("inbox", "moved to inbox", ids) }
+          : view === "spam"
+            ? { label: "Not spam", icon: InboxIcon, tone: "primary", run: () => bulk("not_spam", "moved to inbox", ids) }
+            : listsDrafts
+              ? undefined
+              : t.unread
+                ? {
+                    label: "Read",
+                    icon: MailOpen01Icon,
+                    tone: "primary",
+                    run: () => bulk("read", "marked read", ids),
+                  }
+                : {
+                    label: "Unread",
+                    icon: Mail01Icon,
+                    tone: "primary",
+                    run: () => bulk("unread", "marked unread", ids),
+                  }
+    return { left, right }
+  }
+
+  const clearButton = <IconAction label="Clear selection" onClick={() => setSelected(new Set())} icon={Cancel01Icon} />
+
+  // On phones these sit in a bar at the bottom, in reach of a thumb.
+  const selectionActions = (
+    <>
+      {view === "inbox" ? (
+        <IconAction label="Archive" onClick={() => bulk("archive", "archived")} icon={ArchiveIcon} />
+      ) : view !== "trash" && view !== "spam" ? null : (
+        <IconAction
+          label={view === "spam" ? "Not spam" : "Move to inbox"}
+          onClick={() => bulk(view === "spam" ? "not_spam" : "inbox", "moved to inbox")}
+          icon={InboxIcon}
+        />
+      )}
+      {view === "trash" || view === "spam" ? (
+        <IconAction label="Delete forever" onClick={() => deleteForever()} icon={Delete02Icon} />
+      ) : listsDrafts ? (
+        <IconAction label="Discard drafts" onClick={() => discardDrafts()} icon={Delete02Icon} />
+      ) : (
+        <IconAction label="Move to trash" onClick={() => bulk("trash", "moved to trash")} icon={Delete02Icon} />
+      )}
+      <IconAction label="Mark as read" onClick={() => bulk("read", "marked read")} icon={MailOpen01Icon} />
+      <IconAction label="Mark as unread" onClick={() => bulk("unread", "marked unread")} icon={Mail01Icon} />
+      <LabelPicker
+        mailboxId={mailboxId}
+        labels={mailbox?.labels ?? []}
+        applied={appliedCounts}
+        total={selectedThreads.length}
+        onChange={bulkLabels}
+        open={labelsOpen}
+        onOpenChange={setLabelsOpen}
+        trigger={<IconAction label="Label" icon={Tag01Icon} />}
+      />
+      {shared && (
+        <AssignMenu
+          members={mailbox.members}
+          meId={user.id}
+          assigneeId={commonAssignee}
+          onAssign={bulkAssign}
+          trigger={<IconAction label="Assign" icon={UserAdd01Icon} />}
+        />
+      )}
+    </>
+  )
+
+  const selectAll = (
+    <Checkbox
+      aria-label="Select all"
+      checked={someChecked ? "indeterminate" : allChecked}
+      onCheckedChange={(v) => setSelected(v ? new Set(threads.map((t) => t.id)) : new Set())}
+    />
+  )
+
   return (
     <>
-      <div className="flex flex-col gap-2 border-b px-3 py-2">
-        <div className="flex h-8 items-center gap-2">
-          <SidebarTrigger className="md:hidden" />
+      <div className="flex flex-col gap-2 pt-safe max-md:pb-2 md:border-b md:px-3 md:py-2">
+        {/* Both headers render, and CSS picks one, so the server's page is already right on a phone. */}
+        <div className="flex h-14 items-center gap-2 px-4 md:hidden">
           {hasSelection ? (
             <>
-              <Checkbox
-                aria-label="Select all"
-                checked={someChecked ? "indeterminate" : allChecked}
-                onCheckedChange={(v) => setSelected(v ? new Set(threads.map((t) => t.id)) : new Set())}
-              />
+              <div className="-ml-2">{clearButton}</div>
+              <span className="flex-1 text-lg font-semibold tabular-nums">{selected.size} selected</span>
+              <label className="flex h-11 items-center gap-2.5 text-sm font-medium text-muted-foreground">
+                All
+                {selectAll}
+              </label>
+            </>
+          ) : (
+            <>
+              <h1 className="flex min-w-0 flex-1 items-center gap-2.5 text-2xl font-bold tracking-tight">
+                {label && <LabelDot color={label.color} className="size-3" />}
+                <span className="truncate">{title}</span>
+              </h1>
+              {mailbox && <MailboxButton mailboxes={mailboxes} current={mailbox} />}
+            </>
+          )}
+        </div>
+        <div className="flex h-8 items-center gap-2 max-md:hidden">
+          {hasSelection ? (
+            <>
+              {selectAll}
               <span className="text-xs text-muted-foreground">{selected.size} selected</span>
               <div className="ml-auto flex items-center">
-                {view === "inbox" ? (
-                  <IconAction label="Archive" onClick={() => bulk("archive", "archived")} icon={ArchiveIcon} />
-                ) : view !== "trash" && view !== "spam" ? null : (
-                  <IconAction
-                    label={view === "spam" ? "Not spam" : "Move to inbox"}
-                    onClick={() => bulk(view === "spam" ? "not_spam" : "inbox", "moved to inbox")}
-                    icon={InboxIcon}
-                  />
-                )}
-                {view === "trash" || view === "spam" ? (
-                  <IconAction label="Delete forever" onClick={deleteForever} icon={Delete02Icon} />
-                ) : listsDrafts ? (
-                  <IconAction label="Discard drafts" onClick={discardDrafts} icon={Delete02Icon} />
-                ) : (
-                  <IconAction label="Move to trash" onClick={() => bulk("trash", "moved to trash")} icon={Delete02Icon} />
-                )}
-                <IconAction label="Mark as read" onClick={() => bulk("read", "marked read")} icon={MailOpen01Icon} />
-                <IconAction label="Mark as unread" onClick={() => bulk("unread", "marked unread")} icon={Mail01Icon} />
-                <LabelPicker
-                  mailboxId={mailboxId}
-                  labels={mailbox?.labels ?? []}
-                  applied={appliedCounts}
-                  total={selectedThreads.length}
-                  onChange={bulkLabels}
-                  open={labelsOpen}
-                  onOpenChange={setLabelsOpen}
-                  trigger={<IconAction label="Label" icon={Tag01Icon} />}
-                />
-                {shared && (
-                  <AssignMenu
-                    members={mailbox.members}
-                    meId={user.id}
-                    assigneeId={commonAssignee}
-                    onAssign={bulkAssign}
-                    trigger={<IconAction label="Assign" icon={UserAdd01Icon} />}
-                  />
-                )}
-                <IconAction label="Clear selection" onClick={() => setSelected(new Set())} icon={Cancel01Icon} />
+                {!isMobile && selectionActions}
+                {clearButton}
               </div>
             </>
           ) : (
@@ -374,7 +463,7 @@ export function ThreadList({
         </div>
         <form
           role="search"
-          className="relative"
+          className="relative max-md:px-4"
           onSubmit={searchForm.handleSubmit(({ search }) => runSearch(search))}
         >
           <Controller
@@ -393,7 +482,10 @@ export function ThreadList({
                   }}
                   id="mail-search"
                   placeholder="Search mail"
-                  className="pr-14 pl-7"
+                  type="search"
+                  enterKeyHint="search"
+                  autoComplete="off"
+                  className="pr-14 pl-8 max-md:pr-20 max-md:pl-10 [&::-webkit-search-cancel-button]:hidden"
                   onKeyDown={(e) => {
                     if (e.key === "Escape") {
                       e.currentTarget.blur()
@@ -404,18 +496,26 @@ export function ThreadList({
               </Field>
             )}
           />
-          <HugeiconsIcon icon={Search01Icon} strokeWidth={2} className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
+          <HugeiconsIcon icon={Search01Icon} strokeWidth={2} className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground max-md:left-7.5 max-md:size-4.5" />
+          <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center max-md:right-5.5">
             {q && (
-              <Button type="button" variant="ghost" size="icon-xs" aria-label="Clear search" onClick={() => runSearch("")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Clear search"
+                onClick={() => runSearch("")}
+              >
                 <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
               </Button>
             )}
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon-xs" aria-label="Search filters" />}>
+              <DropdownMenuTrigger
+                render={<Button type="button" variant="ghost" size="icon-xs" aria-label="Search filters" />}
+              >
                 <HugeiconsIcon icon={FilterHorizontalIcon} strokeWidth={2} />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>Filter</DropdownMenuLabel>
                   {QUICK_FILTERS.filter((f) => !f.sharedOnly || shared).map((f) => (
@@ -424,7 +524,9 @@ export function ThreadList({
                       onClick={() => runSearch(addSearchToken(searchForm.getValues("search"), f.token))}
                     >
                       {f.label}
-                      <span className="ml-auto font-mono text-[0.625rem] text-muted-foreground">{f.token}</span>
+                      <span className="ml-auto font-mono text-[0.625rem] text-muted-foreground max-md:text-xs">
+                        {f.token}
+                      </span>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuGroup>
@@ -438,7 +540,9 @@ export function ThreadList({
                       {mailbox!.labels.map((l) => (
                         <DropdownMenuItem
                           key={l.id}
-                          onClick={() => runSearch(addSearchToken(searchForm.getValues("search"), searchToken("label", l.name)))}
+                          onClick={() =>
+                            runSearch(addSearchToken(searchForm.getValues("search"), searchToken("label", l.name)))
+                          }
                         >
                           <LabelDot color={l.color} />
                           <span className="truncate">{l.name}</span>
@@ -455,7 +559,7 @@ export function ThreadList({
         </form>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <PullToRefresh onRefresh={() => router.invalidate()} className={hasSelection ? undefined : "max-md:pb-20"}>
         {threads.length === 0 ? (
           <Empty className="h-full">
             <EmptyHeader>
@@ -470,7 +574,7 @@ export function ThreadList({
             </EmptyHeader>
           </Empty>
         ) : (
-          <ul className="divide-y">
+          <ul className="divide-y max-md:divide-border/60">
             {threads.map((t) => (
               <ThreadRow
                 key={t.id}
@@ -482,6 +586,8 @@ export function ThreadList({
                 active={params.threadId === t.id}
                 cursor={!params.threadId && cursor === t.id}
                 checked={selected.has(t.id)}
+                selecting={hasSelection}
+                swipe={swipeActions(t)}
                 people={presence.get(t.id)}
                 onCheck={() => toggle(t.id)}
               />
@@ -489,14 +595,24 @@ export function ThreadList({
           </ul>
         )}
         {nextBefore && (
-          <div className="flex justify-center p-3">
+          <div ref={olderRef} className="flex justify-center p-3">
             <Button variant="ghost" size="sm" onClick={loadMore} disabled={loadingMore}>
               {loadingMore && <Spinner data-icon="inline-start" />}
               Load older
             </Button>
           </div>
         )}
-      </div>
+      </PullToRefresh>
+      {isMobile && hasSelection && (
+        <div
+          data-selecting
+          role="toolbar"
+          aria-label="Selected conversations"
+          className="absolute inset-x-0 bottom-0 z-20 border-t bg-background pb-safe"
+        >
+          <div className="flex h-14 items-center justify-around px-2">{selectionActions}</div>
+        </div>
+      )}
     </>
   )
 }
@@ -521,6 +637,31 @@ function IconAction({
   )
 }
 
+type SwipeAction = {
+  label: string
+  icon: IconData
+  tone: "primary" | "destructive"
+  run: () => Promise<unknown>
+}
+type SwipeActions = { left?: SwipeAction; right?: SwipeAction }
+
+/** What shows behind a row while it's dragged aside. */
+function SwipeBackdrop({ action, side }: { action: SwipeAction; side: "left" | "right" }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "absolute inset-0 hidden items-center gap-2 px-6 text-sm font-medium text-white opacity-70 transition-opacity group-data-armed/row:opacity-100",
+        action.tone === "destructive" ? "bg-destructive dark:text-background" : "bg-primary text-primary-foreground",
+        side === "right" ? "group-data-[swipe=right]/row:flex" : "flex-row-reverse group-data-[swipe=left]/row:flex",
+      )}
+    >
+      <HugeiconsIcon icon={action.icon} strokeWidth={2} className="size-6 transition-transform group-data-armed/row:scale-120" />
+      {action.label}
+    </span>
+  )
+}
+
 function ThreadRow({
   thread: t,
   mailboxId,
@@ -530,6 +671,8 @@ function ThreadRow({
   active,
   cursor,
   checked,
+  selecting,
+  swipe,
   people,
   onCheck,
 }: {
@@ -541,82 +684,148 @@ function ThreadRow({
   active: boolean
   cursor: boolean
   checked: boolean
+  /** Some conversations are selected, so a tap on a phone selects instead of opening. */
+  selecting: boolean
+  swipe: SwipeActions
   people?: PresenceEntry[]
   onCheck: () => void
 }) {
   const senders = t.senders.length ? t.senders.join(", ") : "(no sender)"
   const unread = t.unread && !active
   const replying = people?.some((p) => p.state === "replying")
+  const { row, content, handlers } = useRowGestures({
+    onSwipe: selecting ? {} : { left: swipe.left?.run, right: swipe.right?.run },
+    onLongPress: onCheck,
+  })
   return (
     <li
+      ref={row}
       id={`thread-row-${t.id}`}
-      className={cn(
-        "group relative flex gap-2 px-3 py-2.5 hover:bg-muted/50",
-        active && "bg-primary/10 hover:bg-primary/10",
-        checked && "bg-primary/5",
-        cursor && "ring-2 ring-ring/50 ring-inset",
-      )}
+      className="group/row relative touch-pan-y overflow-hidden max-md:select-none max-md:[-webkit-touch-callout:none]"
+      {...handlers}
     >
-      <Checkbox
-        aria-label={`Select ${t.subject || "conversation"}`}
-        checked={checked}
-        onCheckedChange={onCheck}
-        className="relative z-10 mt-0.5"
-      />
-      <Link
-        to="/mail/$mailboxId/$view/$threadId"
-        params={{ mailboxId, view, threadId: t.id }}
-        search={{ q }}
-        className="flex min-w-0 flex-1 flex-col gap-0.5 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring"
-      >
-        <span className="flex items-center gap-2">
-          {unread && <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
-          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-semibold" : "text-foreground/80")}>
-            {senders}
-            {t.messageCount > 1 && <span className="ml-1 text-xs font-normal text-muted-foreground">{t.messageCount}</span>}
-          </span>
-          {people && people.length > 0 && (
-            <span
-              className={cn(
-                "flex shrink-0 items-center gap-0.5 text-[0.625rem]",
-                replying ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
+      {swipe.right && <SwipeBackdrop action={swipe.right} side="right" />}
+      {swipe.left && <SwipeBackdrop action={swipe.left} side="left" />}
+      <div ref={content} className="relative bg-background">
+        <div
+          className={cn(
+            "relative flex gap-2 px-3 py-2.5 hover:bg-muted/50 max-md:gap-3 max-md:px-4 max-md:py-3 max-md:active:bg-muted",
+            active && "bg-primary/10 hover:bg-primary/10",
+            checked && "bg-primary/5 max-md:bg-primary/10",
+            cursor && "ring-2 ring-ring/50 ring-inset",
+          )}
+        >
+          <Checkbox
+            aria-label={`Select ${t.subject || "conversation"}`}
+            checked={checked}
+            onCheckedChange={onCheck}
+            className="relative z-10 mt-0.5 max-md:hidden"
+          />
+          <button
+            type="button"
+            aria-label={`Select ${t.subject || "conversation"}`}
+            aria-pressed={checked}
+            onClick={onCheck}
+            className={cn(
+              "relative z-10 mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-full text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:hidden",
+              checked ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+            )}
+          >
+            {checked ? <HugeiconsIcon icon={Tick02Icon} strokeWidth={2.5} className="size-5" /> : initials(t.senders[0] ?? "?")}
+          </button>
+          <Link
+            to="/mail/$mailboxId/$view/$threadId"
+            params={{ mailboxId, view, threadId: t.id }}
+            search={{ q }}
+            draggable={false}
+            onClick={(e) => {
+              if (!selecting || !isMobileNow()) return
+              e.preventDefault()
+              onCheck()
+            }}
+            className="flex min-w-0 flex-1 flex-col gap-0.5 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring"
+          >
+            <span className="flex items-center gap-2">
+              {unread && <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate text-sm max-md:text-base",
+                  unread ? "font-semibold" : "text-foreground/80",
+                )}
+              >
+                {senders}
+                {t.messageCount > 1 && (
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">{t.messageCount}</span>
+                )}
+              </span>
+              {people && people.length > 0 && (
+                <span
+                  className={cn(
+                    "flex shrink-0 items-center gap-0.5 text-[0.625rem]",
+                    replying ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
+                  )}
+                  title={presenceSentence(people) ?? undefined}
+                >
+                  {replying ? <HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={2} className="size-3" /> : <HugeiconsIcon icon={ViewIcon} strokeWidth={2} className="size-3" />}
+                  <span className="max-w-16 truncate">{people.map((p) => p.name.split(" ")[0]).join(", ")}</span>
+                </span>
               )}
-              title={presenceSentence(people) ?? undefined}
-            >
-              {replying ? <HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={2} className="size-3" /> : <HugeiconsIcon icon={ViewIcon} strokeWidth={2} className="size-3" />}
-              <span className="max-w-16 truncate">{people.map((p) => p.name.split(" ")[0]).join(", ")}</span>
+              <span
+                suppressHydrationWarning
+                className={cn(
+                  "shrink-0 text-xs max-md:text-[0.8125rem]",
+                  unread ? "font-medium text-primary" : "text-muted-foreground",
+                )}
+              >
+                {formatListDate(t.lastMessageAt)}
+              </span>
             </span>
-          )}
-          <span suppressHydrationWarning className={cn("shrink-0 text-xs", unread ? "font-medium text-primary" : "text-muted-foreground")}>
-            {formatListDate(t.lastMessageAt)}
-          </span>
-        </span>
-        <span className="flex min-w-0 items-center gap-1">
-          {t.labels.slice(0, 3).map((l) => (
-            <LabelChip key={l.id} label={l} />
-          ))}
-          {t.labels.length > 3 && <span className="text-[0.625rem] text-muted-foreground">+{t.labels.length - 3}</span>}
-          <span className={cn("min-w-0 truncate text-xs", unread ? "font-medium" : "text-foreground/80")}>
-            {t.hasDraft && <span className="mr-1 text-destructive">Draft</span>}
-            {t.subject || "(no subject)"}
-          </span>
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{t.snippet}</span>
-          {t.hasAttachments && <HugeiconsIcon icon={Attachment01Icon} strokeWidth={2} className="size-3 shrink-0 text-muted-foreground" aria-label="Has attachments" />}
-          {t.starred && <HugeiconsIcon icon={StarIcon} strokeWidth={2} className="fill-current size-3 shrink-0 text-amber-500" aria-label="Starred" />}
-          {t.status === "closed" && (
-            <Badge variant="outline" className="h-4 px-1 text-[0.625rem]">Closed</Badge>
-          )}
-          {t.assigneeName && (
-            <span title={`Assigned to ${t.assigneeName}`} className="shrink-0">
-              <Avatar className={cn("size-4", t.assigneeId === meId && "ring-1 ring-primary")}>
-                <AvatarFallback className="text-[0.4375rem]">{initials(t.assigneeName)}</AvatarFallback>
-              </Avatar>
+            <span className="flex min-w-0 items-center gap-1">
+              {t.labels.slice(0, 3).map((l) => (
+                <LabelChip key={l.id} label={l} />
+              ))}
+              {t.labels.length > 3 && (
+                <span className="text-[0.625rem] text-muted-foreground">+{t.labels.length - 3}</span>
+              )}
+              <span
+                className={cn(
+                  "min-w-0 truncate text-xs max-md:text-[0.9375rem]",
+                  unread ? "font-medium" : "text-foreground/80",
+                )}
+              >
+                {t.hasDraft && <span className="mr-1 text-destructive">Draft</span>}
+                {t.subject || "(no subject)"}
+              </span>
             </span>
-          )}
-        </span>
-      </Link>
+            <span className="flex items-center gap-1.5">
+              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground max-md:text-sm">{t.snippet}</span>
+              {t.hasAttachments && (
+                <HugeiconsIcon icon={Attachment01Icon} strokeWidth={2}
+                  className="size-3 shrink-0 text-muted-foreground max-md:size-4"
+                  aria-label="Has attachments"
+                />
+              )}
+              {t.starred && (
+                <HugeiconsIcon icon={StarIcon} strokeWidth={2} className="size-3 shrink-0 fill-current text-amber-500 max-md:size-4" aria-label="Starred" />
+              )}
+              {t.status === "closed" && (
+                <Badge variant="outline" className="h-4 px-1 text-[0.625rem]">
+                  Closed
+                </Badge>
+              )}
+              {t.assigneeName && (
+                <span title={`Assigned to ${t.assigneeName}`} className="shrink-0">
+                  <Avatar className={cn("size-4 max-md:size-5", t.assigneeId === meId && "ring-1 ring-primary")}>
+                    <AvatarFallback className="text-[0.4375rem] max-md:text-[0.5rem]">
+                      {initials(t.assigneeName)}
+                    </AvatarFallback>
+                  </Avatar>
+                </span>
+              )}
+            </span>
+          </Link>
+        </div>
+      </div>
     </li>
   )
 }

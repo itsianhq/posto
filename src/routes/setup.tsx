@@ -443,7 +443,7 @@ function MailboxesStep({
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         {data && data.mailboxes.length > 0 && (
-          <ul className="flex flex-col divide-y rounded-lg border text-sm">
+          <ul className="flex flex-col divide-y rounded-2xl border text-sm">
             {data.mailboxes.map((m) => (
               <li key={m.id} className="flex items-center gap-3 px-3 py-2">
                 <span className="min-w-0 flex-1 truncate">

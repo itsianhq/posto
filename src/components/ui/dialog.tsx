@@ -4,14 +4,23 @@ import * as React from "react"
 import * as DialogPrimitive from "@ui-sdk/react/dialog"
 import { cn } from "cn"
 
+import { useIsMobile } from "@/hooks/use-mobile"
+import { sheetSurface } from "@/lib/mobile-sheet"
+
 import { Button } from "@/components/ui/button"
-import { HugeiconsIcon } from "@hugeicons/react"
 import { Cancel01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Dialog>) {
-  return <DialogPrimitive.Dialog {...props} />
+  const isMobile = useIsMobile()
+  return (
+    <DialogPrimitive.Dialog
+      presentation={isMobile ? "sheet" : "dialog"}
+      {...props}
+    />
+  )
 }
 
 function DialogTrigger({
@@ -58,7 +67,9 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.DialogContent
         className={cn(
-          "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-[min(var(--radius-4xl),24px)] bg-popover p-6 text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/5 duration-100 outline-none sm:max-w-md dark:ring-foreground/10 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:fill-mode-forwards data-closed:zoom-out-95",
+          "grid w-full max-w-[calc(100%-2rem)] gap-6 rounded-[min(var(--radius-4xl),24px)] bg-popover p-6 text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/5 duration-100 outline-none data-[presentation=dialog]:fixed data-[presentation=dialog]:top-1/2 data-[presentation=dialog]:left-1/2 data-[presentation=dialog]:-translate-x-1/2 data-[presentation=dialog]:-translate-y-1/2 sm:max-w-md dark:ring-foreground/10 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:fill-mode-forwards data-closed:zoom-out-95",
+          sheetSurface,
+          "data-[presentation=sheet]:gap-5 data-[presentation=sheet]:overflow-y-auto data-[presentation=sheet]:px-5 data-[presentation=sheet]:pt-1 data-[presentation=sheet]:before:mb-0",
           className
         )}
         {...props}

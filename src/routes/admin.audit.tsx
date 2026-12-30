@@ -41,7 +41,20 @@ function AuditPage() {
   return (
     <>
       <PageHeader title="Audit log" description="Admin actions, newest first." />
-      <div className="rounded-lg border">
+      <ul className="divide-y rounded-2xl border md:hidden">
+        {entries.map((e) => (
+          <li key={e.id} className="flex flex-col gap-0.5 px-4 py-3">
+            <span className="text-[0.9375rem] [overflow-wrap:anywhere]">
+              {LABELS[e.action] ?? e.action} <span className="text-muted-foreground">{e.target}</span>
+            </span>
+            <span className="text-sm text-muted-foreground" suppressHydrationWarning>
+              {e.userName ?? "Deleted user"} · {formatFullDate(e.at)}
+            </span>
+          </li>
+        ))}
+        {entries.length === 0 && <li className="px-4 py-6 text-sm text-muted-foreground">Nothing logged yet.</li>}
+      </ul>
+      <div className="rounded-2xl border px-2 max-md:hidden">
         <Table>
           <TableHeader>
             <TableRow>

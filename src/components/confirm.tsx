@@ -10,7 +10,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
-type ConfirmOptions = { title: string; description: string; action: string }
+type ConfirmOptions = {
+  title: string
+  description: string
+  action: string
+  /** Set to false when going ahead loses nothing. */
+  destructive?: boolean
+}
 
 const ConfirmContext = createContext<(options: ConfirmOptions) => Promise<boolean>>(() => Promise.resolve(false))
 
@@ -51,7 +57,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => settle(true)}>
+            <AlertDialogAction variant={options?.destructive === false ? "default" : "destructive"} onClick={() => settle(true)}>
               {options?.action}
             </AlertDialogAction>
           </AlertDialogFooter>

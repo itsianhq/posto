@@ -16,7 +16,7 @@ export function SignatureEditor({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="rounded-md border">
+      <div className="rounded-xl border">
         <ComposeEditor editor={editor} className="[&_.ProseMirror]:min-h-20" />
         <div className="border-t px-1 py-1">
           <EditorToolbar editor={editor} />

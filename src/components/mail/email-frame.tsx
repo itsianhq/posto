@@ -10,6 +10,7 @@ const BASE_CSS = `
   pre{white-space:pre-wrap}
   blockquote{margin:0 0 0 .5em;padding-left:.75em;border-left:2px solid #ddd;color:#555}
   a{color:#2563eb}
+  @media (max-width:480px){body{font-size:16px}}
 `
 
 const DARK_CSS = `
@@ -107,7 +108,7 @@ export function EmailFrame({ html, allowRemote, title }: { html: string; allowRe
       onLoad={attach}
       // Matching color schemes let the frame be see-through instead of white.
       style={{ height, colorScheme: dark ? "dark" : "light" }}
-      className={cn("block w-full", !dark && "bg-white", darkTheme && !dark && "rounded-md")}
+      className={cn("block w-full", !dark && "bg-white", darkTheme && !dark && "rounded-xl")}
     />
   )
 }

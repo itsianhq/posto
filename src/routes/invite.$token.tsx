@@ -46,10 +46,10 @@ function InvitePage() {
 
   if (!invite.ok) {
     return (
-      <main className="flex min-h-svh items-center justify-center p-4">
-        <Card className="w-full max-w-sm">
+      <main className="flex min-h-svh items-center justify-center p-4 max-md:items-start max-md:px-1 max-md:pt-[max(2rem,8svh)]">
+        <Card className="w-full max-w-sm max-md:bg-transparent max-md:shadow-none max-md:ring-0">
           <CardHeader>
-            <CardTitle>Invite not available</CardTitle>
+            <CardTitle className="max-md:text-2xl max-md:font-bold max-md:tracking-tight">Invite not available</CardTitle>
             <CardDescription>{invite.reason}</CardDescription>
           </CardHeader>
           <CardContent>
@@ -78,10 +78,10 @@ function InvitePage() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
+    <main className="flex min-h-svh items-center justify-center p-4 max-md:items-start max-md:px-1 max-md:pt-[max(2rem,8svh)]">
+      <Card className="w-full max-w-sm max-md:bg-transparent max-md:shadow-none max-md:ring-0">
         <CardHeader>
-          <CardTitle>Join {invite.teamName}</CardTitle>
+          <CardTitle className="max-md:text-2xl max-md:font-bold max-md:tracking-tight">Join {invite.teamName}</CardTitle>
           <CardDescription>
             {invite.mailboxes.length > 0
               ? `You'll have access to ${invite.mailboxes.join(", ")}.`

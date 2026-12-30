@@ -32,7 +32,7 @@ function DomainsPage() {
           </Button>
         }
       />
-      <ul className="flex flex-col divide-y rounded-lg border">
+      <ul className="flex flex-col divide-y rounded-2xl border">
         {data.domains.map((d) => {
           const catchAll = data.mailboxes.find((m) => m.id === d.catchAllMailboxId)
           const count = data.mailboxes.filter((m) => m.domainId === d.id).length

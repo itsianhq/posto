@@ -42,11 +42,11 @@ export function ThemePicker() {
       {OPTIONS.map((o) => (
         <FieldLabel
           key={o.value}
-          className="w-full cursor-pointer items-center gap-2 rounded-md border px-3 py-2.5 font-normal has-data-checked:border-primary"
+          className="w-full cursor-pointer items-center gap-2 rounded-2xl border px-3 py-2.5 font-normal max-md:flex-col max-md:py-3.5 has-data-checked:border-primary"
         >
-          <HugeiconsIcon icon={o.icon} strokeWidth={2} className="size-4 text-muted-foreground" />
-          <span className="flex-1">{o.label}</span>
-          <RadioGroupItem value={o.value} />
+          <HugeiconsIcon icon={o.icon} strokeWidth={2} className="size-4 text-muted-foreground max-md:size-6" />
+          <span className="flex-1 max-md:flex-none">{o.label}</span>
+          <RadioGroupItem value={o.value} className="max-md:sr-only" />
         </FieldLabel>
       ))}
     </RadioGroup>

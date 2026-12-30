@@ -56,7 +56,7 @@ export function LabelChip({
   className?: string
 }) {
   const classes = cn(
-    "inline-flex h-4 max-w-28 shrink-0 items-center rounded-sm px-1 text-[0.625rem] leading-none font-medium",
+    "inline-flex h-4 max-w-28 shrink-0 items-center rounded-full px-1.5 text-[0.625rem] max-md:h-5 max-md:px-2 max-md:text-xs leading-none font-medium",
     labelChipClass(label.color),
     className,
   )
@@ -168,7 +168,7 @@ export function LabelDialog({
                           field.value === c && "ring-2 ring-foreground/60 ring-offset-2 ring-offset-background",
                         )}
                       >
-                        {field.value === c && <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="size-3" />}
+                        {field.value === c && <HugeiconsIcon icon={Tick02Icon} strokeWidth={3} className="size-3" />}
                       </button>
                     ))}
                   </div>

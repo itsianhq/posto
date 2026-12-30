@@ -90,7 +90,7 @@ function MailLayout() {
       <ConfirmProvider>
         <SidebarProvider>
           <AppSidebar teamName={boot.teamName ?? "Posto"} data={sidebar} />
-          <SidebarInset className="h-svh min-w-0 overflow-hidden">
+          <SidebarInset className="h-dvh min-w-0 overflow-hidden">
             <NotificationsPrompt />
             <div className="min-h-0 flex-1">
               <Outlet />

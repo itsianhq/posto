@@ -116,7 +116,7 @@ export function RecipientInput({
 
   return (
     <div className="flex min-w-0 flex-1 items-start gap-2">
-      <span className="w-10 shrink-0 pt-1.5 text-xs text-muted-foreground">
+      <span className="w-10 shrink-0 pt-1.5 text-xs text-muted-foreground max-md:w-14 max-md:pt-3 max-md:text-sm">
         {label}
       </span>
       <Combobox
@@ -169,7 +169,7 @@ export function RecipientInput({
       >
         <ComboboxChips
           ref={anchor}
-          className="min-h-8 flex-1 border-none bg-transparent px-0 shadow-none focus-within:ring-0 dark:bg-transparent"
+          className="min-h-8 flex-1 border-none bg-transparent px-0 shadow-none has-data-[slot=combobox-chip]:px-0 focus-within:ring-0 dark:bg-transparent"
         >
           <ComboboxValue>
             {(addresses: string[]) =>
@@ -190,6 +190,9 @@ export function RecipientInput({
           </ComboboxValue>
           <ComboboxChipsInput
             aria-label={`${label} recipients`}
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect="off"
             autoFocus={autoFocus}
             onBlur={() => {
               if (query.trim()) setQuery(commit(query, false))

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/toast"
 import { listenForNotificationClicks } from "@/lib/push"
 import { THEME_COLOR, THEME_SCRIPT, watchTheme } from "@/lib/theme"
+import { watchViewport } from "@/lib/viewport"
 import { getBootState } from "@/server/fns/setup"
 
 import appCss from "../styles.css?url"
@@ -13,7 +14,7 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" },
       { title: "Posto" },
       // The name iOS suggests under the Home Screen icon.
       { name: "apple-mobile-web-app-title", content: "Posto" },
@@ -43,6 +44,7 @@ export const Route = createRootRoute({
 function RootDocument({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   useEffect(watchTheme, [])
+  useEffect(watchViewport, [])
   useEffect(() => listenForNotificationClicks((url) => void router.navigate({ to: url })), [router])
 
   return (

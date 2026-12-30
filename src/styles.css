@@ -135,3 +135,26 @@
     @apply bg-primary/25;
     }
 }
+
+/* Phones: act like an app, not a page. */
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    }
+  a, button, label, [role="button"], [role="menuitem"] {
+    touch-action: manipulation;
+    }
+  @media (max-width: 767px) {
+    body {
+      overscroll-behavior-y: none;
+      }
+    }
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}

@@ -111,7 +111,7 @@ function UsersPage() {
         }
       />
 
-      <div className="rounded-lg border">
+      <div className="rounded-2xl border px-2">
         <Table>
           <TableHeader>
             <TableRow>
@@ -224,19 +224,27 @@ function UsersPage() {
       {data.invites.length > 0 && (
         <section className="mt-8">
           <h2 className="mb-2 text-sm font-medium">Pending invites</h2>
-          <div className="rounded-lg border">
+          <div className="rounded-2xl border px-2">
             <Table>
               <TableBody>
                 {data.invites.map((i) => (
                   <TableRow key={i.id}>
-                    <TableCell className="font-medium">{i.email}</TableCell>
-                    <TableCell>
+                    <TableCell className="font-medium max-md:w-full max-md:max-w-0">
+                      <span className="block truncate">{i.email}</span>
+                      <span
+                        className="block truncate text-xs font-normal text-muted-foreground md:hidden"
+                        suppressHydrationWarning
+                      >
+                        {`${i.role === "admin" ? "Admin" : "Member"} · Expires ${formatListDate(i.expiresAt)}`}
+                      </span>
+                    </TableCell>
+                    <TableCell className="max-md:hidden">
                       <Badge variant="outline">
                         {i.role === "admin" ? "Admin" : "Member"}
                       </Badge>
                     </TableCell>
                     <TableCell
-                      className="text-xs text-muted-foreground"
+                      className="text-xs text-muted-foreground max-md:hidden"
                       suppressHydrationWarning
                     >
                       Expires {formatListDate(i.expiresAt)}

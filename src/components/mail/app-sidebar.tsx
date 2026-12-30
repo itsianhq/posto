@@ -1,5 +1,5 @@
-import { useState } from "react"
-import { Link, useParams, useRouter, useSearch } from "@tanstack/react-router"
+import { useEffect, useState } from "react"
+import { Link, useLocation, useParams, useRouter, useSearch } from "@tanstack/react-router"
 import { Delete02Icon, Logout01Icon, MoreHorizontalIcon, PencilEdit02Icon, PlusSignIcon, Settings01Icon, Shield01Icon, UnfoldMoreIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -25,14 +25,15 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { DeleteLabelDialog, LabelDialog, LabelDot } from "@/components/mail/labels"
 import { MailboxSwitcher } from "@/components/mail/mailbox-switcher"
 import { VIEW_META, VIEW_ORDER } from "@/components/mail/views"
-import { ThemeToggle } from "@/components/theme-toggle"
 import { authClient } from "@/lib/auth-client"
 import { initials } from "@/lib/format"
 import type { LabelInfo } from "@/lib/labels"
+import { ThemeToggle } from "@/components/theme-toggle"
 import type { View } from "@/lib/mail-views"
 import { disablePush } from "@/lib/push"
 import { searchToken, soleLabel } from "@/lib/search-query"
@@ -46,6 +47,10 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
   const router = useRouter()
   const current = data.mailboxes.find((m) => m.id === params.mailboxId) ?? data.mailboxes.at(0)
   const activeLabel = soleLabel(q)?.toLowerCase()
+  const href = useLocation({ select: (l) => l.href })
+  const { setOpenMobile } = useSidebar()
+  // On phones the sidebar covers the page, so get out of the way once something was picked.
+  useEffect(() => setOpenMobile(false), [href, setOpenMobile])
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<LabelInfo | null>(null)
   const [deleting, setDeleting] = useState<LabelInfo | null>(null)
@@ -56,7 +61,7 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
         {current && <MailboxSwitcher teamName={teamName} mailboxes={data.mailboxes} current={current} />}
         {current && (
           <Button
-            className="w-full justify-start"
+            className="w-full justify-start max-md:hidden"
             size="lg"
             render={
               <Link
@@ -179,17 +184,17 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
           <SidebarMenuItem className="flex items-center gap-1">
             <DropdownMenu>
               <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="min-w-0 flex-1" />}>
-                <Avatar className="size-7">
+                <Avatar className="size-7 max-md:size-9">
                   <AvatarFallback>{initials(data.user.name)}</AvatarFallback>
                 </Avatar>
                 <span className="flex min-w-0 flex-1 flex-col text-left leading-tight">
-                  <span className="truncate text-xs font-medium">{data.user.name}</span>
-                  <span className="truncate text-[0.625rem] text-muted-foreground">{data.user.email}</span>
+                  <span className="truncate text-xs font-medium max-md:text-base">{data.user.name}</span>
+                  <span className="truncate text-xs text-muted-foreground max-md:text-sm">{data.user.email}</span>
                 </span>
                 <HugeiconsIcon icon={UnfoldMoreIcon} strokeWidth={2} />
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" className="w-56">
-                <div className="truncate px-2 py-1.5 text-xs text-muted-foreground">{data.user.email}</div>
+                <div className="truncate px-2 py-1.5 text-xs text-muted-foreground max-md:px-3 max-md:text-sm">{data.user.email}</div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => router.navigate({ to: "/settings" })}>
                   <HugeiconsIcon icon={Settings01Icon} strokeWidth={2} />

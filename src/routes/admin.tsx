@@ -1,7 +1,5 @@
 import { Link, Outlet, createFileRoute, redirect } from "@tanstack/react-router"
-import { ArrowLeft02Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon } from "@hugeicons/react"
-import { Button } from "@/components/ui/button"
+import { PageBar } from "@/components/page-bar"
 
 const NAV = [
   { to: "/admin/users", label: "Users" },
@@ -23,31 +21,24 @@ function AdminLayout() {
   const { boot } = Route.useRouteContext()
   return (
     <div className="min-h-svh bg-background">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Button variant="ghost" size="sm" render={<Link to="/mail" />}>
-            <HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} data-icon="inline-start" />
-            Mail
-          </Button>
-          <div className="flex flex-col leading-tight">
-            <span className="text-sm font-semibold">Admin</span>
-            <span className="text-xs text-muted-foreground">{boot.teamName ?? "Posto"}</span>
-          </div>
-          <nav aria-label="Admin sections" className="flex flex-wrap gap-1">
-            {NAV.map((n) => (
-              <Link
-                key={n.to}
-                to={n.to}
-                className="rounded-md px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-                activeProps={{ className: "bg-muted font-medium text-foreground" }}
-              >
-                {n.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-4 py-6">
+      <PageBar title="Admin" subtitle={boot.teamName ?? "Posto"} width="max-w-5xl">
+        <nav
+          aria-label="Admin sections"
+          className="no-scrollbar flex gap-1 overflow-x-auto max-md:w-full max-md:px-2 max-md:pb-2"
+        >
+          {NAV.map((n) => (
+            <Link
+              key={n.to}
+              to={n.to}
+              className="shrink-0 rounded-xl px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground max-md:rounded-full max-md:px-3.5 max-md:py-2"
+              activeProps={{ className: "bg-muted font-medium text-foreground" }}
+            >
+              {n.label}
+            </Link>
+          ))}
+        </nav>
+      </PageBar>
+      <main className="mx-auto max-w-5xl px-4 py-6 max-md:pt-5 max-md:pb-[calc(env(safe-area-inset-bottom)+2rem)]">
         <Outlet />
       </main>
     </div>

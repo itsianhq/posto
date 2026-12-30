@@ -131,7 +131,7 @@ export function DomainsPanel({
           </AlertDescription>
         </Alert>
       ) : (
-        <ul className="flex flex-col divide-y rounded-lg border">
+        <ul className="flex flex-col divide-y rounded-2xl border">
           {zones.map((zone) => {
             const result = results[zone.id]
             const busy = busyZone === zone.id

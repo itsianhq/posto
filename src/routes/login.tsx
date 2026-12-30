@@ -55,10 +55,10 @@ function Login() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
+    <main className="flex min-h-svh items-center justify-center p-4 max-md:items-start max-md:px-1 max-md:pt-[18svh]">
+      <Card className="w-full max-w-sm max-md:bg-transparent max-md:shadow-none max-md:ring-0">
         <CardHeader>
-          <CardTitle>Sign in to {boot.teamName ?? "Posto"}</CardTitle>
+          <CardTitle className="max-md:text-2xl max-md:font-bold max-md:tracking-tight">Sign in to {boot.teamName ?? "Posto"}</CardTitle>
           <CardDescription>Use your work email and password.</CardDescription>
         </CardHeader>
         <CardContent>

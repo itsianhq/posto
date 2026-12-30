@@ -33,7 +33,6 @@ import { VIEW_META, VIEW_ORDER } from "@/components/mail/views"
 import { authClient } from "@/lib/auth-client"
 import { initials } from "@/lib/format"
 import type { LabelInfo } from "@/lib/labels"
-import { ThemeToggle } from "@/components/theme-toggle"
 import type { View } from "@/lib/mail-views"
 import { disablePush } from "@/lib/push"
 import { searchToken, soleLabel } from "@/lib/search-query"
@@ -181,9 +180,9 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
 
       <SidebarFooter>
         <SidebarMenu>
-          <SidebarMenuItem className="flex items-center gap-1">
+          <SidebarMenuItem>
             <DropdownMenu>
-              <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="min-w-0 flex-1" />}>
+              <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
                 <Avatar className="size-7 max-md:size-9">
                   <AvatarFallback>{initials(data.user.name)}</AvatarFallback>
                 </Avatar>
@@ -221,7 +220,6 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <ThemeToggle />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

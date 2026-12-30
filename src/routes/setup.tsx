@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router"
-import { CheckCircleIcon, CircleIcon } from "@phosphor-icons/react"
+import { CheckmarkCircle02Icon, CircleIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { cn } from "cn"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
@@ -108,8 +109,7 @@ function SetupPage() {
               )}
             >
               {i < index ? (
-                <CheckCircleIcon
-                  weight="fill"
+                <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2}
                   className="size-4 text-primary"
                 />
               ) : (
@@ -748,13 +748,13 @@ function TestStatus({
   if (status.kind === "sent")
     return (
       <span className="flex items-center gap-1 text-xs text-primary">
-        <CheckCircleIcon weight="fill" className="size-3.5" /> Sent. Check your
+        <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} className="size-3.5" /> Sent. Check your
         inbox.
       </span>
     )
   return (
     <span className="flex items-start gap-1 text-xs text-destructive">
-      <CircleIcon className="mt-0.5 size-3.5 shrink-0" /> {status.message}
+      <HugeiconsIcon icon={CircleIcon} strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" /> {status.message}
     </span>
   )
 }

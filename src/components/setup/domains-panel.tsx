@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
-import {
-  CheckCircleIcon,
-  WarningIcon,
-  XCircleIcon,
-} from "@phosphor-icons/react"
+import { Alert02Icon, CancelCircleIcon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { cn } from "cn"
 import { useForm } from "react-hook-form"
@@ -210,18 +207,15 @@ function StepList({ steps }: { steps: SetupResult["steps"] }) {
       {steps.map((s) => (
         <li key={s.step} className="flex items-start gap-2">
           {!s.ok ? (
-            <XCircleIcon
-              weight="fill"
+            <HugeiconsIcon icon={CancelCircleIcon} strokeWidth={2}
               className="mt-0.5 size-3.5 shrink-0 text-destructive"
             />
           ) : s.warning ? (
-            <WarningIcon
-              weight="fill"
+            <HugeiconsIcon icon={Alert02Icon} strokeWidth={2}
               className="mt-0.5 size-3.5 shrink-0 text-amber-500"
             />
           ) : (
-            <CheckCircleIcon
-              weight="fill"
+            <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2}
               className="mt-0.5 size-3.5 shrink-0 text-primary"
             />
           )}

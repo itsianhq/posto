@@ -6,7 +6,8 @@ import {
   Checkbox as CheckboxPrimitive,
 } from "@ui-sdk/react/checkbox"
 import { cn } from "cn"
-import { CheckIcon } from "@phosphor-icons/react"
+import { Tick02Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 
 function Checkbox({
   className,
@@ -21,7 +22,7 @@ function Checkbox({
       {...props}
     >
       <CheckboxIndicator className="grid place-content-center text-current transition-none [&>svg]:size-3.5">
-        <CheckIcon
+        <HugeiconsIcon icon={Tick02Icon} strokeWidth={2}
         />
       </CheckboxIndicator>
     </CheckboxPrimitive>

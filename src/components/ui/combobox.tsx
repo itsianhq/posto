@@ -10,7 +10,8 @@ import {
   InputGroupAddon,
   InputGroupButton,
 } from "@/components/ui/input-group"
-import { CaretDownIcon, XIcon, CheckIcon } from "@phosphor-icons/react"
+import { ArrowDown01Icon, Cancel01Icon, Tick02Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 
 const Combobox = ComboboxPrimitive.Combobox
 
@@ -49,7 +50,7 @@ function ComboboxTrigger({
       {...props}
     >
       {children}
-      <CaretDownIcon className="pointer-events-none size-3.5 text-muted-foreground" />
+      <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} className="pointer-events-none size-3.5 text-muted-foreground" />
     </ComboboxPrimitive.ComboboxTrigger>
   )
 }
@@ -64,7 +65,7 @@ function ComboboxClear({
       className={cn(className)}
       {...props}
     >
-      <XIcon className="pointer-events-none" />
+      <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="pointer-events-none" />
     </ComboboxPrimitive.ComboboxClear>
   )
 }
@@ -100,7 +101,7 @@ function ComboboxInput({
             className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent [&_svg:not([class*='size-'])]:size-3.5"
             disabled={disabled}
           >
-            <CaretDownIcon className="pointer-events-none size-3.5 text-muted-foreground" />
+            <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} className="pointer-events-none size-3.5 text-muted-foreground" />
           </ComboboxPrimitive.ComboboxTrigger>
         )}
         {showClear && <ComboboxClear disabled={disabled} />}
@@ -190,7 +191,7 @@ function ComboboxItem({
     >
       {children}
       <ComboboxPrimitive.ComboboxItemIndicator className="pointer-events-none absolute right-2 flex items-center justify-center">
-        <CheckIcon className="pointer-events-none" />
+        <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="pointer-events-none" />
       </ComboboxPrimitive.ComboboxItemIndicator>
     </ComboboxPrimitive.ComboboxItem>
   )
@@ -287,7 +288,7 @@ function ComboboxChip({
           className="-ml-1 opacity-50 hover:opacity-100"
           aria-label="Remove"
         >
-          <XIcon className="pointer-events-none" />
+          <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="pointer-events-none" />
         </ComboboxPrimitive.ComboboxChipRemove>
       )}
     </ComboboxPrimitive.ComboboxChip>

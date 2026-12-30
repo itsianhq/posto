@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "@tanstack/react-router"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { CheckIcon, PlusIcon } from "@phosphor-icons/react"
+import { PlusSignIcon, Tick02Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { cn } from "cn"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
@@ -167,7 +168,7 @@ export function LabelDialog({
                           field.value === c && "ring-2 ring-foreground/60 ring-offset-2 ring-offset-background",
                         )}
                       >
-                        {field.value === c && <CheckIcon weight="bold" className="size-3" />}
+                        {field.value === c && <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="size-3" />}
                       </button>
                     ))}
                   </div>
@@ -288,7 +289,7 @@ export function LabelPicker({
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setCreating(true)}>
-            <PlusIcon />
+            <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
             New label
           </DropdownMenuItem>
         </DropdownMenuContent>

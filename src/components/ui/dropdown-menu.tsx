@@ -1,7 +1,8 @@
 import * as React from "react"
 import * as MenuPrimitive from "@ui-sdk/react/menu"
 import { cn } from "cn"
-import { CaretRightIcon, CheckIcon } from "@phosphor-icons/react"
+import { ArrowRight01Icon, Tick02Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 
 function DropdownMenu({
   ...props
@@ -110,7 +111,7 @@ function DropdownMenuSubTrigger({
       {...props}
     >
       {children}
-      <CaretRightIcon className="ml-auto" />
+      <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="ml-auto" />
     </MenuPrimitive.MenuSubTrigger>
   )
 }
@@ -165,7 +166,7 @@ function DropdownMenuCheckboxItem({
     >
       <span className="pointer-events-none absolute right-2 flex items-center justify-center">
         <MenuPrimitive.MenuItemIndicator>
-          <CheckIcon
+          <HugeiconsIcon icon={Tick02Icon} strokeWidth={2}
           />
         </MenuPrimitive.MenuItemIndicator>
       </span>
@@ -203,7 +204,7 @@ function DropdownMenuRadioItem({
     >
       <span className="pointer-events-none absolute right-2 flex items-center justify-center">
         <MenuPrimitive.MenuItemIndicator>
-          <CheckIcon
+          <HugeiconsIcon icon={Tick02Icon} strokeWidth={2}
           />
         </MenuPrimitive.MenuItemIndicator>
       </span>

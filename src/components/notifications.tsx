@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
-import { BellIcon, ExportIcon, XIcon } from "@phosphor-icons/react"
+import { Cancel01Icon, Notification02Icon, Share03Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Button } from "@/components/ui/button"
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
@@ -82,7 +83,7 @@ export function NotificationSettings() {
       {state === "needs-install" && (
         <ol className="list-decimal space-y-1 pl-4 text-xs text-muted-foreground">
           <li>
-            In Safari, tap Share <ExportIcon className="inline size-3.5 align-text-bottom" aria-hidden />, then “Add to Home Screen”.
+            In Safari, tap Share <HugeiconsIcon icon={Share03Icon} strokeWidth={2} className="inline size-3.5 align-text-bottom" aria-hidden />, then “Add to Home Screen”.
           </li>
           <li>Open Posto from the new icon and sign in.</li>
           <li>Turn on notifications when Posto asks.</li>
@@ -117,7 +118,7 @@ export function NotificationsPrompt() {
 
   return (
     <div role="region" aria-label="Notifications" className="flex shrink-0 items-center gap-2 border-b bg-primary/10 px-3 py-2 text-xs">
-      <BellIcon weight="fill" className="size-4 shrink-0 text-primary" />
+      <HugeiconsIcon icon={Notification02Icon} strokeWidth={2} className="size-4 shrink-0 text-primary" />
       <span className="min-w-0 flex-1">Get notified when new mail arrives.</span>
       <Button size="sm" disabled={busy} onClick={() => void toggle(true)}>
         Turn on
@@ -135,7 +136,7 @@ export function NotificationsPrompt() {
           }
         }}
       >
-        <XIcon />
+        <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
       </Button>
     </div>
   )

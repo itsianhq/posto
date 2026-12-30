@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react"
 import { useRouter } from "@tanstack/react-router"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { NoteIcon, TrashIcon } from "@phosphor-icons/react"
+import { Delete02Icon, StickyNote01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -31,7 +32,7 @@ export function NoteCard({ note }: { note: NoteView }) {
           <div className="flex items-baseline gap-2">
             <span className="truncate text-sm font-medium">{name}</span>
             <span className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300">
-              <NoteIcon className="size-3" />
+              <HugeiconsIcon icon={StickyNote01Icon} strokeWidth={2} className="size-3" />
               Internal note
             </span>
             <span
@@ -64,7 +65,7 @@ export function NoteCard({ note }: { note: NoteView }) {
                 />
               }
             >
-              <TrashIcon />
+              <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
             </TooltipTrigger>
             <TooltipContent>Delete note</TooltipContent>
           </Tooltip>
@@ -113,7 +114,7 @@ export function NoteComposer({ threadId, onDone }: { threadId: string; onDone: (
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid}>
             <FieldLabel htmlFor="note-body" className="flex items-center gap-1.5">
-              <NoteIcon className="size-3.5 text-amber-700 dark:text-amber-300" />
+              <HugeiconsIcon icon={StickyNote01Icon} strokeWidth={2} className="size-3.5 text-amber-700 dark:text-amber-300" />
               Internal note
             </FieldLabel>
             <Textarea

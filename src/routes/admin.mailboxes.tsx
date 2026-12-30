@@ -1,13 +1,8 @@
 import { useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { createFileRoute, useRouter } from "@tanstack/react-router"
-import {
-  PlusIcon,
-  TrashIcon,
-  UserIcon,
-  UsersThreeIcon,
-  XIcon,
-} from "@phosphor-icons/react"
+import { Cancel01Icon, Delete02Icon, PlusSignIcon, UserGroupIcon, UserIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 import { Badge } from "@/components/ui/badge"
@@ -82,18 +77,18 @@ function MailboxesPage() {
             onClick={() => setCreating(true)}
             disabled={data.domains.length === 0}
           >
-            <PlusIcon data-icon="inline-start" />
+            <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} data-icon="inline-start" />
             New mailbox
           </Button>
         }
       />
       <ul className="flex flex-col divide-y rounded-lg border">
         {data.mailboxes.map((m) => {
-          const Icon = m.type === "shared" ? UsersThreeIcon : UserIcon
+          const Icon = m.type === "shared" ? UserGroupIcon : UserIcon
           return (
             <li key={m.id} className="flex items-center gap-3 px-4 py-3">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
-                <Icon className="size-4" />
+                <HugeiconsIcon icon={Icon} strokeWidth={2} className="size-4" />
               </span>
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium">
@@ -458,7 +453,7 @@ function ManageMailboxDialog({
                     )
                   }
                 >
-                  <XIcon />
+                  <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
                 </Button>
               </li>
             ))}
@@ -500,7 +495,7 @@ function ManageMailboxDialog({
                       )
                     }
                   >
-                    <XIcon />
+                    <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
                   </Button>
                 </li>
               ))}
@@ -801,7 +796,7 @@ function DeleteForm({
                 variant="destructive"
                 disabled={!matches || form.formState.isSubmitting}
               >
-                <TrashIcon data-icon="inline-start" />
+                <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} data-icon="inline-start" />
                 Delete
               </Button>
             </div>

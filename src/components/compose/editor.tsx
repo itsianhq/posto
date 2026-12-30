@@ -2,16 +2,8 @@ import { useEffect, useReducer } from "react"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import Placeholder from "@tiptap/extension-placeholder"
-import {
-  LinkIcon,
-  ListBulletsIcon,
-  ListNumbersIcon,
-  QuotesIcon,
-  TextBIcon,
-  TextItalicIcon,
-  TextStrikethroughIcon,
-  TextUnderlineIcon,
-} from "@phosphor-icons/react"
+import { LeftToRightListBulletIcon, LeftToRightListNumberIcon, Link04Icon, QuoteUpIcon, TextBoldIcon, TextItalicIcon, TextStrikethroughIcon, TextUnderlineIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { cn } from "cn"
 import { Toolbar, ToolbarButton } from "@ui-sdk/react/toolbar"
 import { Button } from "@/components/ui/button"
@@ -105,7 +97,7 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
   const tools = [
     {
       label: "Bold",
-      icon: TextBIcon,
+      icon: TextBoldIcon,
       active: state.bold,
       run: () => editor.chain().focus().toggleBold().run(),
     },
@@ -129,25 +121,25 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
     },
     {
       label: "Bulleted list",
-      icon: ListBulletsIcon,
+      icon: LeftToRightListBulletIcon,
       active: state.bullet,
       run: () => editor.chain().focus().toggleBulletList().run(),
     },
     {
       label: "Numbered list",
-      icon: ListNumbersIcon,
+      icon: LeftToRightListNumberIcon,
       active: state.ordered,
       run: () => editor.chain().focus().toggleOrderedList().run(),
     },
     {
       label: "Quote",
-      icon: QuotesIcon,
+      icon: QuoteUpIcon,
       active: state.quote,
       run: () => editor.chain().focus().toggleBlockquote().run(),
     },
     {
       label: "Link",
-      icon: LinkIcon,
+      icon: Link04Icon,
       active: state.link,
       run: () => {
         if (state.link) {
@@ -181,7 +173,7 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
           onMouseDown={(e: React.MouseEvent) => e.preventDefault()}
           onClick={t.run}
         >
-          <t.icon />
+          <HugeiconsIcon icon={t.icon} strokeWidth={2} />
         </ToolbarButton>
       ))}
     </Toolbar>

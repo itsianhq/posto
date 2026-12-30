@@ -3,7 +3,8 @@ import * as SheetPrimitive from "@ui-sdk/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { XIcon } from "@phosphor-icons/react"
+import { Cancel01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 
 function Sheet({
   ...props
@@ -75,7 +76,7 @@ function SheetContent({
               />
             }
           >
-            <XIcon
+            <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2}
             />
             <span className="sr-only">Close</span>
           </SheetPrimitive.DialogClose>

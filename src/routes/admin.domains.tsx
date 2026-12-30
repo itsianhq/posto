@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { createFileRoute, useRouter } from "@tanstack/react-router"
-import { PlusIcon } from "@phosphor-icons/react"
+import { PlusSignIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -26,7 +27,7 @@ function DomainsPage() {
         description="Domains that receive and send mail through Posto."
         action={
           <Button onClick={() => setAdding(true)}>
-            <PlusIcon data-icon="inline-start" />
+            <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} data-icon="inline-start" />
             Add domain
           </Button>
         }

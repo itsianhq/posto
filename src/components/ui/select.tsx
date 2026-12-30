@@ -1,7 +1,8 @@
 import * as React from "react"
 import * as SelectPrimitive from "@ui-sdk/react/select"
 import { cn } from "cn"
-import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react"
+import { ArrowDown01Icon, Tick02Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 
 const Select = SelectPrimitive.Select
 
@@ -51,7 +52,7 @@ function SelectTrigger({
       {...props}
     >
       {children}
-      <CaretDownIcon className="pointer-events-none size-3.5 text-muted-foreground" />
+      <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} className="pointer-events-none size-3.5 text-muted-foreground" />
     </SelectPrimitive.SelectTrigger>
   )
 }
@@ -111,7 +112,7 @@ function SelectItem({
         {typeof children === "string" ? children : () => children}
       </SelectPrimitive.SelectItemText>
       <SelectPrimitive.SelectItemIndicator className="pointer-events-none absolute right-2 flex items-center justify-center">
-        <CheckIcon className="pointer-events-none" />
+        <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="pointer-events-none" />
       </SelectPrimitive.SelectItemIndicator>
     </SelectPrimitive.SelectItem>
   )

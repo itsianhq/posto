@@ -1,15 +1,7 @@
 import { useState } from "react"
 import { Link, useParams, useRouter, useSearch } from "@tanstack/react-router"
-import {
-  CaretUpDownIcon,
-  DotsThreeIcon,
-  GearIcon,
-  PencilSimpleIcon,
-  PlusIcon,
-  ShieldIcon,
-  SignOutIcon,
-  TrashIcon,
-} from "@phosphor-icons/react"
+import { Delete02Icon, Logout01Icon, MoreHorizontalIcon, PencilEdit02Icon, PlusSignIcon, Settings01Icon, Shield01Icon, UnfoldMoreIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -73,7 +65,7 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
               />
             }
           >
-            <PencilSimpleIcon data-icon="inline-start" />
+            <HugeiconsIcon icon={PencilEdit02Icon} strokeWidth={2} data-icon="inline-start" />
             Compose
           </Button>
         )}
@@ -94,7 +86,7 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
                         isActive={params.view === v && !q}
                         render={<Link to="/mail/$mailboxId/$view" params={{ mailboxId: current.id, view: v }} />}
                       >
-                        <meta.icon />
+                        <HugeiconsIcon icon={meta.icon} strokeWidth={2} />
                         <span>{meta.label}</span>
                       </SidebarMenuButton>
                       {count > 0 && <SidebarMenuBadge>{count}</SidebarMenuBadge>}
@@ -109,7 +101,7 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
           <SidebarGroup>
             <SidebarGroupLabel>Labels</SidebarGroupLabel>
             <SidebarGroupAction title="New label" onClick={() => setCreating(true)}>
-              <PlusIcon />
+              <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
               <span className="sr-only">New label</span>
             </SidebarGroupAction>
             <SidebarGroupContent>
@@ -131,15 +123,15 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
                     </SidebarMenuButton>
                     <DropdownMenu>
                       <DropdownMenuTrigger render={<SidebarMenuAction showOnHover aria-label={`Options for ${l.name}`} />}>
-                        <DotsThreeIcon />
+                        <HugeiconsIcon icon={MoreHorizontalIcon} strokeWidth={2} />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent side="right" align="start" className="w-40">
                         <DropdownMenuItem onClick={() => setEditing(l)}>
-                          <PencilSimpleIcon />
+                          <HugeiconsIcon icon={PencilEdit02Icon} strokeWidth={2} />
                           Edit
                         </DropdownMenuItem>
                         <DropdownMenuItem variant="destructive" onClick={() => setDeleting(l)}>
-                          <TrashIcon />
+                          <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
                           Delete
                         </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -149,7 +141,7 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
                 {current.labels.length === 0 && (
                   <SidebarMenuItem>
                     <SidebarMenuButton className="text-muted-foreground" onClick={() => setCreating(true)}>
-                      <PlusIcon />
+                      <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
                       <span>Create a label</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -194,18 +186,18 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
                   <span className="truncate text-xs font-medium">{data.user.name}</span>
                   <span className="truncate text-[0.625rem] text-muted-foreground">{data.user.email}</span>
                 </span>
-                <CaretUpDownIcon />
+                <HugeiconsIcon icon={UnfoldMoreIcon} strokeWidth={2} />
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" className="w-56">
                 <div className="truncate px-2 py-1.5 text-xs text-muted-foreground">{data.user.email}</div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => router.navigate({ to: "/settings" })}>
-                  <GearIcon />
+                  <HugeiconsIcon icon={Settings01Icon} strokeWidth={2} />
                   Settings
                 </DropdownMenuItem>
                 {data.user.role === "admin" && (
                   <DropdownMenuItem onClick={() => router.navigate({ to: "/admin/users" })}>
-                    <ShieldIcon />
+                    <HugeiconsIcon icon={Shield01Icon} strokeWidth={2} />
                     Admin
                   </DropdownMenuItem>
                 )}
@@ -219,7 +211,7 @@ export function AppSidebar({ teamName, data }: { teamName: string; data: Sidebar
                     await router.navigate({ to: "/login" })
                   }}
                 >
-                  <SignOutIcon />
+                  <HugeiconsIcon icon={Logout01Icon} strokeWidth={2} />
                   Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>

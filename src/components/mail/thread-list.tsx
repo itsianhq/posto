@@ -1,21 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router"
-import {
-  ArchiveIcon,
-  EnvelopeSimpleIcon,
-  EnvelopeSimpleOpenIcon,
-  EyeIcon,
-  FunnelSimpleIcon,
-  MagnifyingGlassIcon,
-  PaperclipIcon,
-  PencilSimpleLineIcon,
-  StarIcon,
-  TagIcon,
-  TrashIcon,
-  TrayIcon,
-  UserCirclePlusIcon,
-  XIcon,
-} from "@phosphor-icons/react"
+import { ArchiveIcon, Attachment01Icon, Cancel01Icon, Delete02Icon, FilterHorizontalIcon, InboxIcon, Mail01Icon, MailOpen01Icon, PencilEdit01Icon, Search01Icon, StarIcon, Tag01Icon, UserAdd01Icon, ViewIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { type IconData } from "@/lib/icons"
 import { cn } from "cn"
 import { Controller, useForm } from "react-hook-form"
 import { useConfirm } from "@/components/confirm"
@@ -344,18 +331,18 @@ export function ThreadList({
                   <IconAction
                     label={view === "spam" ? "Not spam" : "Move to inbox"}
                     onClick={() => bulk(view === "spam" ? "not_spam" : "inbox", "moved to inbox")}
-                    icon={TrayIcon}
+                    icon={InboxIcon}
                   />
                 )}
                 {view === "trash" || view === "spam" ? (
-                  <IconAction label="Delete forever" onClick={deleteForever} icon={TrashIcon} />
+                  <IconAction label="Delete forever" onClick={deleteForever} icon={Delete02Icon} />
                 ) : listsDrafts ? (
-                  <IconAction label="Discard drafts" onClick={discardDrafts} icon={TrashIcon} />
+                  <IconAction label="Discard drafts" onClick={discardDrafts} icon={Delete02Icon} />
                 ) : (
-                  <IconAction label="Move to trash" onClick={() => bulk("trash", "moved to trash")} icon={TrashIcon} />
+                  <IconAction label="Move to trash" onClick={() => bulk("trash", "moved to trash")} icon={Delete02Icon} />
                 )}
-                <IconAction label="Mark as read" onClick={() => bulk("read", "marked read")} icon={EnvelopeSimpleOpenIcon} />
-                <IconAction label="Mark as unread" onClick={() => bulk("unread", "marked unread")} icon={EnvelopeSimpleIcon} />
+                <IconAction label="Mark as read" onClick={() => bulk("read", "marked read")} icon={MailOpen01Icon} />
+                <IconAction label="Mark as unread" onClick={() => bulk("unread", "marked unread")} icon={Mail01Icon} />
                 <LabelPicker
                   mailboxId={mailboxId}
                   labels={mailbox?.labels ?? []}
@@ -364,7 +351,7 @@ export function ThreadList({
                   onChange={bulkLabels}
                   open={labelsOpen}
                   onOpenChange={setLabelsOpen}
-                  trigger={<IconAction label="Label" icon={TagIcon} />}
+                  trigger={<IconAction label="Label" icon={Tag01Icon} />}
                 />
                 {shared && (
                   <AssignMenu
@@ -372,10 +359,10 @@ export function ThreadList({
                     meId={user.id}
                     assigneeId={commonAssignee}
                     onAssign={bulkAssign}
-                    trigger={<IconAction label="Assign" icon={UserCirclePlusIcon} />}
+                    trigger={<IconAction label="Assign" icon={UserAdd01Icon} />}
                   />
                 )}
-                <IconAction label="Clear selection" onClick={() => setSelected(new Set())} icon={XIcon} />
+                <IconAction label="Clear selection" onClick={() => setSelected(new Set())} icon={Cancel01Icon} />
               </div>
             </>
           ) : (
@@ -417,16 +404,16 @@ export function ThreadList({
               </Field>
             )}
           />
-          <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <HugeiconsIcon icon={Search01Icon} strokeWidth={2} className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
             {q && (
               <Button type="button" variant="ghost" size="icon-xs" aria-label="Clear search" onClick={() => runSearch("")}>
-                <XIcon />
+                <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
               </Button>
             )}
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon-xs" aria-label="Search filters" />}>
-                <FunnelSimpleIcon />
+                <HugeiconsIcon icon={FilterHorizontalIcon} strokeWidth={2} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuGroup>
@@ -444,7 +431,7 @@ export function ThreadList({
                 {(mailbox?.labels.length ?? 0) > 0 && (
                   <DropdownMenuSub>
                     <DropdownMenuSubTrigger>
-                      <TagIcon />
+                      <HugeiconsIcon icon={Tag01Icon} strokeWidth={2} />
                       Label
                     </DropdownMenuSubTrigger>
                     <DropdownMenuSubContent className="w-48">
@@ -521,13 +508,13 @@ function IconAction({
   ...rest
 }: {
   label: string
-  icon: typeof ArchiveIcon
+  icon: IconData
   onClick?: () => void
 } & Omit<React.ComponentProps<typeof Button>, "onClick">) {
   return (
     <Tooltip>
       <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} {...rest} />}>
-        <Icon />
+        <HugeiconsIcon icon={Icon} strokeWidth={2} />
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
@@ -596,7 +583,7 @@ function ThreadRow({
               )}
               title={presenceSentence(people) ?? undefined}
             >
-              {replying ? <PencilSimpleLineIcon className="size-3" /> : <EyeIcon className="size-3" />}
+              {replying ? <HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={2} className="size-3" /> : <HugeiconsIcon icon={ViewIcon} strokeWidth={2} className="size-3" />}
               <span className="max-w-16 truncate">{people.map((p) => p.name.split(" ")[0]).join(", ")}</span>
             </span>
           )}
@@ -616,8 +603,8 @@ function ThreadRow({
         </span>
         <span className="flex items-center gap-1.5">
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{t.snippet}</span>
-          {t.hasAttachments && <PaperclipIcon className="size-3 shrink-0 text-muted-foreground" aria-label="Has attachments" />}
-          {t.starred && <StarIcon weight="fill" className="size-3 shrink-0 text-amber-500" aria-label="Starred" />}
+          {t.hasAttachments && <HugeiconsIcon icon={Attachment01Icon} strokeWidth={2} className="size-3 shrink-0 text-muted-foreground" aria-label="Has attachments" />}
+          {t.starred && <HugeiconsIcon icon={StarIcon} strokeWidth={2} className="fill-current size-3 shrink-0 text-amber-500" aria-label="Starred" />}
           {t.status === "closed" && (
             <Badge variant="outline" className="h-4 px-1 text-[0.625rem]">Closed</Badge>
           )}

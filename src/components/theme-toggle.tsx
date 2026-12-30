@@ -1,4 +1,5 @@
-import { DesktopIcon, MoonIcon, SunIcon } from "@phosphor-icons/react"
+import { ComputerIcon, Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
@@ -17,16 +18,16 @@ export function ThemeToggle() {
       onClick={() => setTheme(next)}
     >
       {/* CSS picks the icon, so it is right before hydration too. */}
-      <MoonIcon className="dark:hidden" />
-      <SunIcon className="hidden dark:block" />
+      <HugeiconsIcon icon={Moon02Icon} strokeWidth={2} className="dark:hidden" />
+      <HugeiconsIcon icon={Sun03Icon} strokeWidth={2} className="hidden dark:block" />
     </Button>
   )
 }
 
 const OPTIONS = [
-  { value: "light", label: "Light", icon: SunIcon },
-  { value: "dark", label: "Dark", icon: MoonIcon },
-  { value: "system", label: "System", icon: DesktopIcon },
+  { value: "light", label: "Light", icon: Sun03Icon },
+  { value: "dark", label: "Dark", icon: Moon02Icon },
+  { value: "system", label: "System", icon: ComputerIcon },
 ] as const
 
 export function ThemePicker() {
@@ -43,7 +44,7 @@ export function ThemePicker() {
           key={o.value}
           className="w-full cursor-pointer items-center gap-2 rounded-md border px-3 py-2.5 font-normal has-data-checked:border-primary"
         >
-          <o.icon className="size-4 text-muted-foreground" />
+          <HugeiconsIcon icon={o.icon} strokeWidth={2} className="size-4 text-muted-foreground" />
           <span className="flex-1">{o.label}</span>
           <RadioGroupItem value={o.value} />
         </FieldLabel>

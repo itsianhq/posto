@@ -1,4 +1,5 @@
-import { CheckIcon, UserMinusIcon } from "@phosphor-icons/react"
+import { Tick02Icon, UserMinus01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -39,7 +40,7 @@ export function AssignMenu({
         <AvatarFallback className="text-[0.5rem]">{initials(m.name)}</AvatarFallback>
       </Avatar>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {assigneeId === m.id && <CheckIcon className="text-muted-foreground" />}
+      {assigneeId === m.id && <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="text-muted-foreground" />}
     </DropdownMenuItem>
   )
   return (
@@ -53,7 +54,7 @@ export function AssignMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => onAssign(null)} disabled={assigneeId === null}>
-          <UserMinusIcon />
+          <HugeiconsIcon icon={UserMinus01Icon} strokeWidth={2} />
           Unassign
         </DropdownMenuItem>
       </DropdownMenuContent>

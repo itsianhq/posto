@@ -1,4 +1,5 @@
-import { ArrowSquareOutIcon } from "@phosphor-icons/react"
+import { LinkSquare02Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Controller } from "react-hook-form"
 import type { Control } from "react-hook-form"
 import { Button } from "@/components/ui/button"
@@ -51,7 +52,7 @@ export function TokenInstructions() {
             }
           >
             Create token
-            <ArrowSquareOutIcon data-icon="inline-end" />
+            <HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={2} data-icon="inline-end" />
           </Button>
         </li>
         <li>

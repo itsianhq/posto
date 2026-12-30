@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { createFileRoute, useRouter } from "@tanstack/react-router"
-import { CopyIcon, DotsThreeIcon, UserPlusIcon } from "@phosphor-icons/react"
+import { Copy01Icon, MoreHorizontalIcon, UserAdd01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 import { Badge } from "@/components/ui/badge"
@@ -104,7 +105,7 @@ function UsersPage() {
         description="People who can sign in to Posto, and the mailboxes they can use."
         action={
           <Button onClick={() => setInviting(true)}>
-            <UserPlusIcon data-icon="inline-start" />
+            <HugeiconsIcon icon={UserAdd01Icon} strokeWidth={2} data-icon="inline-start" />
             Invite user
           </Button>
         }
@@ -164,7 +165,7 @@ function UsersPage() {
                         />
                       }
                     >
-                      <DotsThreeIcon />
+                      <HugeiconsIcon icon={MoreHorizontalIcon} strokeWidth={2} />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="w-48">
                       <DropdownMenuItem
@@ -397,7 +398,7 @@ function InviteDialog({
                   toast.success("Link copied")
                 }}
               >
-                <CopyIcon data-icon="inline-start" />
+                <HugeiconsIcon icon={Copy01Icon} strokeWidth={2} data-icon="inline-start" />
                 Copy
               </Button>
             </div>

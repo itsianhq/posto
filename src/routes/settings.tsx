@@ -5,7 +5,8 @@ import {
   redirect,
   useRouter,
 } from "@tanstack/react-router"
-import { ArrowLeftIcon } from "@phosphor-icons/react"
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 import { Button } from "@/components/ui/button"
@@ -43,7 +44,7 @@ function SettingsPage() {
       <header className="border-b">
         <div className="mx-auto flex max-w-2xl items-center gap-4 px-4 py-3">
           <Button variant="ghost" size="sm" render={<Link to="/mail" />}>
-            <ArrowLeftIcon data-icon="inline-start" />
+            <HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} data-icon="inline-start" />
             Mail
           </Button>
           <span className="text-sm font-semibold">Settings</span>

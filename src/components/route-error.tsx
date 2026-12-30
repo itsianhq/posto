@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link, useParams, useRouter, type ErrorComponentProps } from "@tanstack/react-router"
-import { WarningCircleIcon } from "@phosphor-icons/react"
+import { AlertCircleIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -57,7 +58,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
     <Empty className="h-full min-h-[60svh]">
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <WarningCircleIcon />
+          <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={2} />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>

@@ -1,5 +1,6 @@
 import { Link, Outlet, createFileRoute, redirect } from "@tanstack/react-router"
-import { ArrowLeftIcon } from "@phosphor-icons/react"
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Button } from "@/components/ui/button"
 
 const NAV = [
@@ -25,7 +26,7 @@ function AdminLayout() {
       <header className="border-b">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Button variant="ghost" size="sm" render={<Link to="/mail" />}>
-            <ArrowLeftIcon data-icon="inline-start" />
+            <HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} data-icon="inline-start" />
             Mail
           </Button>
           <div className="flex flex-col leading-tight">

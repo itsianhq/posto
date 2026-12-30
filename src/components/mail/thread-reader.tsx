@@ -1,25 +1,8 @@
 import { useEffect, useState } from "react"
 import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router"
-import {
-  ArchiveIcon,
-  ArrowBendDoubleUpLeftIcon,
-  ArrowBendUpLeftIcon,
-  ArrowBendUpRightIcon,
-  ArrowLeftIcon,
-  CheckCircleIcon,
-  DownloadSimpleIcon,
-  EnvelopeSimpleIcon,
-  ImageIcon,
-  NoteIcon,
-  PaperclipIcon,
-  ShieldWarningIcon,
-  StarIcon,
-  TagIcon,
-  TrashIcon,
-  TrayIcon,
-  UserCirclePlusIcon,
-  WarningOctagonIcon,
-} from "@phosphor-icons/react"
+import { ArchiveIcon, ArrowLeft02Icon, Attachment01Icon, CheckmarkCircle02Icon, Delete02Icon, Download01Icon, Image01Icon, InboxIcon, Mail01Icon, ReplyAllIcon, ReplyIcon, SecurityWarningIcon, SpamIcon, StarIcon, StickyNote01Icon, Tag01Icon, UserAdd01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ForwardMailIcon, type IconData } from "@/lib/icons"
 import { cn } from "cn"
 import { useConfirm } from "@/components/confirm"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -230,21 +213,21 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
           className="md:hidden"
           render={<Link to="/mail/$mailboxId/$view" params={{ mailboxId, view }} search={{ q }} />}
         >
-          <ArrowLeftIcon />
+          <HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} />
         </Button>
         {thread.folder === "inbox" ? (
           <ToolbarButton label="Archive" shortcut={["e"]} icon={ArchiveIcon} onClick={() => act("archive", "Archived", "advance")} />
         ) : (
           <ToolbarButton
             label={thread.folder === "spam" ? "Not spam" : "Move to inbox"}
-            icon={TrayIcon}
+            icon={InboxIcon}
             onClick={() => act(thread.folder === "spam" ? "not_spam" : "inbox", "Moved to inbox", "advance")}
           />
         )}
         {inTrashOrSpam ? (
           <ToolbarButton
             label="Delete forever"
-            icon={TrashIcon}
+            icon={Delete02Icon}
             onClick={deleteForever}
           />
         ) : (
@@ -252,13 +235,13 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
             <ToolbarButton
               label={sent.length === 0 ? "Discard draft" : "Move to trash"}
               shortcut={["#"]}
-              icon={TrashIcon}
+              icon={Delete02Icon}
               onClick={trash}
             />
             <ToolbarButton
               label="Report spam"
               shortcut={["!"]}
-              icon={WarningOctagonIcon}
+              icon={SpamIcon}
               onClick={() => act("spam", "Reported as spam", "advance")}
             />
           </>
@@ -266,7 +249,7 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
         <ToolbarButton
           label="Mark as unread"
           shortcut={["Shift", "U"]}
-          icon={EnvelopeSimpleIcon}
+          icon={Mail01Icon}
           onClick={() => act("unread", "Marked as unread", "list")}
         />
         <ToolbarButton
@@ -284,7 +267,7 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
           onChange={changeLabels}
           open={labelsOpen}
           onOpenChange={setLabelsOpen}
-          trigger={<ToolbarButton label="Label" shortcut={["l"]} icon={TagIcon} />}
+          trigger={<ToolbarButton label="Label" shortcut={["l"]} icon={Tag01Icon} />}
         />
 
         <div className="ml-auto flex items-center gap-1">
@@ -308,7 +291,7 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
                     </>
                   ) : (
                     <>
-                      <UserCirclePlusIcon data-icon="inline-start" />
+                      <HugeiconsIcon icon={UserAdd01Icon} strokeWidth={2} data-icon="inline-start" />
                       Assign
                     </>
                   )}
@@ -318,7 +301,7 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
           )}
           {thread.status && (
             <Button variant="outline" size="sm" onClick={toggleStatus}>
-              <CheckCircleIcon data-icon="inline-start" />
+              <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} data-icon="inline-start" />
               {thread.status === "closed" ? "Reopen" : "Close"}
             </Button>
           )}
@@ -385,7 +368,7 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
             <>
               {arrivedWhileWriting.length > 0 && (
                 <Alert>
-                  <WarningOctagonIcon />
+                  <HugeiconsIcon icon={SpamIcon} strokeWidth={2} />
                   <AlertTitle>
                     {arrivedWhileWriting.length === 1
                       ? `New message from ${displayName(arrivedWhileWriting[0].from)}`
@@ -431,22 +414,22 @@ export function ThreadReader({ data, mailboxId, view }: { data: ThreadData; mail
             last && (
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" disabled={opening} onClick={() => startReply("reply", last.id)}>
-                  {opening ? <Spinner data-icon="inline-start" /> : <ArrowBendUpLeftIcon data-icon="inline-start" />}
+                  {opening ? <Spinner data-icon="inline-start" /> : <HugeiconsIcon icon={ReplyIcon} strokeWidth={2} data-icon="inline-start" />}
                   Reply
                 </Button>
                 {canReplyAll && (
                   <Button variant="outline" disabled={opening} onClick={() => startReply("reply_all", last.id)}>
-                    <ArrowBendDoubleUpLeftIcon data-icon="inline-start" />
+                    <HugeiconsIcon icon={ReplyAllIcon} strokeWidth={2} data-icon="inline-start" />
                     Reply all
                   </Button>
                 )}
                 <Button variant="outline" disabled={opening} onClick={() => startReply("forward", last.id)}>
-                  <ArrowBendUpRightIcon data-icon="inline-start" />
+                  <HugeiconsIcon icon={ForwardMailIcon} strokeWidth={2} data-icon="inline-start" />
                   Forward
                 </Button>
                 {shared && !noting && (
                   <Button variant="ghost" onClick={() => setNoting(true)}>
-                    <NoteIcon data-icon="inline-start" />
+                    <HugeiconsIcon icon={StickyNote01Icon} strokeWidth={2} data-icon="inline-start" />
                     Add note
                   </Button>
                 )}
@@ -503,7 +486,7 @@ function ToolbarButton({
   ...rest
 }: {
   label: string
-  icon: typeof ArchiveIcon
+  icon: IconData
   onClick?: () => void
   active?: boolean
   shortcut?: string[]
@@ -511,7 +494,7 @@ function ToolbarButton({
   return (
     <Tooltip>
       <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} {...rest} />}>
-        <Icon weight={active ? "fill" : "regular"} className={cn(active && "text-amber-500")} />
+        <HugeiconsIcon icon={Icon} strokeWidth={2} className={cn(active && "fill-current text-amber-500")} />
       </TooltipTrigger>
       <TooltipContent className="flex items-center gap-2">
         {label}
@@ -567,8 +550,8 @@ function MessageCard({
         </button>
         {open && (
           <div className="flex shrink-0 items-center pt-2.5">
-            <ToolbarButton label="Reply" icon={ArrowBendUpLeftIcon} onClick={() => onReply("reply")} />
-            <ToolbarButton label="Forward" icon={ArrowBendUpRightIcon} onClick={() => onReply("forward")} />
+            <ToolbarButton label="Reply" icon={ReplyIcon} onClick={() => onReply("reply")} />
+            <ToolbarButton label="Forward" icon={ForwardMailIcon} onClick={() => onReply("forward")} />
           </div>
         )}
       </div>
@@ -577,7 +560,7 @@ function MessageCard({
         <div className="flex flex-col gap-3 px-3 pb-3">
           {suspicious && (
             <Alert variant="destructive">
-              <ShieldWarningIcon />
+              <HugeiconsIcon icon={SecurityWarningIcon} strokeWidth={2} />
               <AlertTitle>This sender could not be verified</AlertTitle>
               <AlertDescription>
                 The message failed DMARC checks, so it may not really be from {m.from.address}. Be careful with links and attachments.
@@ -594,7 +577,7 @@ function MessageCard({
             <>
               {m.hasRemoteImages && !showImages && (
                 <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-1.5 text-xs text-muted-foreground">
-                  <ImageIcon className="size-3.5" />
+                  <HugeiconsIcon icon={Image01Icon} strokeWidth={2} className="size-3.5" />
                   Remote images are hidden to protect your privacy.
                   <Button variant="link" size="sm" className="ml-auto h-auto p-0" onClick={() => setShowImages(true)}>
                     Show images
@@ -616,7 +599,7 @@ function MessageCard({
                     rel="noreferrer"
                     className="flex min-w-0 flex-1 items-center gap-2 rounded-l-md py-1.5 pr-1 pl-2.5 hover:bg-muted"
                   >
-                    <PaperclipIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                    <HugeiconsIcon icon={Attachment01Icon} strokeWidth={2} className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate">{a.filename}</span>
                     <span className="shrink-0 text-muted-foreground">{formatBytes(a.size)}</span>
                   </a>
@@ -625,7 +608,7 @@ function MessageCard({
                     aria-label={`Download ${a.filename}`}
                     className="flex self-stretch items-center rounded-r-md px-2 text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
-                    <DownloadSimpleIcon className="size-3.5" />
+                    <HugeiconsIcon icon={Download01Icon} strokeWidth={2} className="size-3.5" />
                   </a>
                 </li>
               ))}

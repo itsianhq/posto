@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
-import { MinusIcon, XIcon } from "@phosphor-icons/react"
+import { Cancel01Icon, MinusSignIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -88,10 +89,10 @@ export function FloatingComposer({ compose, mailboxId }: { compose: string; mail
           New message
         </button>
         <Button variant="ghost" size="icon-sm" aria-label={minimized ? "Expand" : "Minimize"} className="hidden md:inline-flex" onClick={() => setMinimized((m) => !m)}>
-          <MinusIcon />
+          <HugeiconsIcon icon={MinusSignIcon} strokeWidth={2} />
         </Button>
         <Button variant="ghost" size="icon-sm" aria-label="Close and save draft" onClick={close}>
-          <XIcon />
+          <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
         </Button>
       </header>
       <div className={cn("min-h-0 flex-1", minimized && "md:hidden")}>

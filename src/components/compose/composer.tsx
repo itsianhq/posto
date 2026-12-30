@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react"
-import { PaperclipIcon, PaperPlaneRightIcon, TrashIcon, XIcon } from "@phosphor-icons/react"
+import { Attachment01Icon, Cancel01Icon, Delete02Icon, SentIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { cn } from "cn"
 import { useConfirm } from "@/components/confirm"
 import { Button } from "@/components/ui/button"
@@ -355,7 +356,7 @@ export function Composer({ draft, variant, sendable, handle, onSaved, onClose, o
         <ul className="flex flex-wrap gap-1.5 px-3 pb-2">
           {attachments.map((a) => (
             <li key={a.id} className="flex max-w-60 items-center gap-1.5 rounded-md border bg-muted/40 py-0.5 pr-0.5 pl-2 text-xs">
-              {a.uploading ? <Spinner className="size-3" /> : <PaperclipIcon className="size-3 text-muted-foreground" />}
+              {a.uploading ? <Spinner className="size-3" /> : <HugeiconsIcon icon={Attachment01Icon} strokeWidth={2} className="size-3 text-muted-foreground" />}
               <span className="min-w-0 flex-1 truncate">{a.filename}</span>
               <span className="text-muted-foreground">{formatBytes(a.size)}</span>
               <Button
@@ -365,7 +366,7 @@ export function Composer({ draft, variant, sendable, handle, onSaved, onClose, o
                 disabled={a.uploading}
                 onClick={() => removeAttachment(a.id)}
               >
-                <XIcon />
+                <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
               </Button>
             </li>
           ))}
@@ -380,12 +381,12 @@ export function Composer({ draft, variant, sendable, handle, onSaved, onClose, o
         )}
       >
         <Button size="lg" onClick={() => void send()} disabled={sending}>
-          {sending ? <Spinner data-icon="inline-start" /> : <PaperPlaneRightIcon data-icon="inline-start" />}
+          {sending ? <Spinner data-icon="inline-start" /> : <HugeiconsIcon icon={SentIcon} strokeWidth={2} data-icon="inline-start" />}
           Send
         </Button>
         <EditorToolbar editor={editor} />
         <Button variant="ghost" size="icon-sm" aria-label="Attach files" onClick={() => fileInput.current?.click()}>
-          <PaperclipIcon />
+          <HugeiconsIcon icon={Attachment01Icon} strokeWidth={2} />
         </Button>
         <input
           ref={fileInput}
@@ -402,7 +403,7 @@ export function Composer({ draft, variant, sendable, handle, onSaved, onClose, o
           {totalSize > 0 && ` · ${formatBytes(totalSize)}`}
         </span>
         <Button variant="ghost" size="icon-sm" aria-label="Discard draft" onClick={discard}>
-          <TrashIcon />
+          <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
         </Button>
       </div>
     </div>

@@ -5,7 +5,8 @@ import * as ToastPrimitive from "@ui-sdk/react/toast"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { XIcon, CheckCircleIcon, InfoIcon, WarningIcon, XCircleIcon, SpinnerIcon } from "@phosphor-icons/react"
+import { Alert02Icon, Cancel01Icon, CancelCircleIcon, CheckmarkCircle02Icon, InformationCircleIcon, Loading03Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 
 const toast = ToastPrimitive.toast
 const createToaster = ToastPrimitive.createToaster
@@ -122,7 +123,7 @@ function ToastClose({
       {...props}
     >
       {children ?? (
-        <XIcon aria-hidden="true" />
+        <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} aria-hidden="true" />
       )}
     </ToastPrimitive.ToastClose>
   )
@@ -133,31 +134,31 @@ function ToastIcon({ type }: { type: string | undefined }) {
 
   if (type === "success") {
     icon = (
-      <CheckCircleIcon aria-hidden="true" />
+      <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} aria-hidden="true" />
     )
   }
 
   if (type === "info") {
     icon = (
-      <InfoIcon aria-hidden="true" />
+      <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={2} aria-hidden="true" />
     )
   }
 
   if (type === "warning") {
     icon = (
-      <WarningIcon aria-hidden="true" />
+      <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} aria-hidden="true" />
     )
   }
 
   if (type === "error") {
     icon = (
-      <XCircleIcon className="text-destructive" aria-hidden="true" />
+      <HugeiconsIcon icon={CancelCircleIcon} strokeWidth={2} className="text-destructive" aria-hidden="true" />
     )
   }
 
   if (type === "loading") {
     icon = (
-      <SpinnerIcon className="animate-spin" aria-hidden="true" />
+      <HugeiconsIcon icon={Loading03Icon} strokeWidth={2} className="animate-spin" aria-hidden="true" />
     )
   }
 

@@ -3,7 +3,8 @@ import * as DialogPrimitive from "@ui-sdk/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { XIcon } from "@phosphor-icons/react"
+import { Cancel01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 
 function Dialog({
   ...props
@@ -71,7 +72,7 @@ function DialogContent({
               />
             }
           >
-            <XIcon
+            <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2}
             />
             <span className="sr-only">Close</span>
           </DialogPrimitive.DialogClose>

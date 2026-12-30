@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { CaretUpDownIcon, CheckIcon, UserIcon, UsersThreeIcon } from "@phosphor-icons/react"
+import { Tick02Icon, UnfoldMoreIcon, UserGroupIcon, UserIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { cn } from "cn"
 import {
   DropdownMenu,
@@ -18,7 +19,7 @@ import type { getSidebar } from "@/server/fns/mail"
 type Mailbox = Awaited<ReturnType<typeof getSidebar>>["mailboxes"][number]
 
 function MailboxMark({ mailbox, className }: { mailbox: Mailbox; className?: string }) {
-  const Icon = mailbox.type === "shared" ? UsersThreeIcon : UserIcon
+  const Icon = mailbox.type === "shared" ? UserGroupIcon : UserIcon
   return (
     <span
       className={cn(
@@ -27,7 +28,7 @@ function MailboxMark({ mailbox, className }: { mailbox: Mailbox; className?: str
         className,
       )}
     >
-      <Icon className="size-4" />
+      <HugeiconsIcon icon={Icon} strokeWidth={2} className="size-4" />
     </span>
   )
 }
@@ -81,7 +82,7 @@ export function MailboxSwitcher({
           {m.type === "shared" && <span className="truncate text-[0.625rem] text-muted-foreground">{m.address}</span>}
         </span>
         {m.id === current.id ? (
-          <CheckIcon className="text-muted-foreground" />
+          <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="text-muted-foreground" />
         ) : m.unread > 0 ? (
           <span className="rounded-full bg-primary px-1.5 text-[0.625rem] leading-4 font-medium text-primary-foreground tabular-nums">
             {m.unread}
@@ -114,7 +115,7 @@ export function MailboxSwitcher({
               </span>
               <span className="truncate text-xs text-muted-foreground">{current.address}</span>
             </span>
-            <CaretUpDownIcon className="text-muted-foreground" />
+            <HugeiconsIcon icon={UnfoldMoreIcon} strokeWidth={2} className="text-muted-foreground" />
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-72" side="bottom">
             <div className="px-2 py-1.5 text-xs text-muted-foreground">{teamName}</div>
